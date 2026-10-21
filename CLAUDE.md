@@ -54,6 +54,11 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
 - Provider is Gemini (free tier), not Claude: the user's Claude Pro plan has no API access.
 
 ### Secrets and data
+- **Never read `.env`**: no Read tool, `cat`, `grep`, `head`, `source` or any other
+  command that prints or inspects it, not even to check whether a key is set. Scripts
+  may load it at runtime. If a key seems missing, ask the user to check.
+- `.env.example` lists every variable the code needs, with empty values. When adding
+  a new env var, add it there in the same commit. Setup: `cp .env.example .env`.
 - `LINGQ_API_KEY` and `GEMINI_API_KEY` live in `.env`. `.env`, `data/` and `.venv/` are gitignored.
 - Refresh vocabulary: `.venv/bin/python scripts/fetch_lingq.py`
 
