@@ -1,7 +1,8 @@
-"""LingQ API: fetch known words and LingQs (cards)."""
+"""LingQ API: fetch known words and LingQs (cards), export lessons."""
 
 import json
 import time
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 
@@ -10,8 +11,12 @@ API = "https://www.lingq.com/api"
 _USER_AGENT = "Mozilla/5.0 wingq"
 
 
-def build_request(url: str, key: str) -> urllib.request.Request:
-    return urllib.request.Request(url, headers={"Authorization": f"Token {key}", "User-Agent": _USER_AGENT})
+def build_request(url: str, key: str, form: dict | None = None) -> urllib.request.Request:
+    """GET, or a form-encoded POST when `form` is given."""
+    data = urllib.parse.urlencode(form).encode() if form is not None else None
+    return urllib.request.Request(
+        url, data=data, headers={"Authorization": f"Token {key}", "User-Agent": _USER_AGENT}
+    )
 
 
 def fetch_all(url: str, get_page: Callable[[str], dict]) -> list:
@@ -48,3 +53,38 @@ def http_get_page(key: str) -> Callable[[str], dict]:
         return page
 
     return get_page
+
+
+
+def http_post_form(key: str) -> Callable[[str, dict], dict]:
+    def post(url: str, form: dict) -> dict:
+        with urllib.request.urlopen(build_request(url, key, form)) as resp:
+            return json.load(resp)
+
+    return post
+
+
+COURSE = "wingq"
+
+
+def lesson_form(title: str, text: str, course: int) -> dict:
+    return {"title": title, "text": text, "collection": course, "status": "private", "save": "true"}
+
+
+def export_lesson(
+    title: str,
+    text: str,
+    lang: str,
+    get_page: Callable[[str], dict],
+    post: Callable[[str, dict], dict],
+) -> int:
+    """Import a private lesson into the COURSE course, creating it if needed. Returns the lesson id."""
+    courses = fetch_all(f"{API}/v3/{lang}/collections/my/", get_page)
+    course = next((c["id"] for c in courses if c["title"] == COURSE), None)
+    if course is None:
+        course = post(f"{API}/v3/{lang}/collections/", {"title": COURSE})["id"]
+    return post(f"{API}/v3/{lang}/lessons/import/", lesson_form(title, text, course))["id"]
+
+
+def lesson_url(lang: str, lesson_id: int) -> str:
+    return f"https://www.lingq.com/learn/{lang}/web/reader/{lesson_id}"

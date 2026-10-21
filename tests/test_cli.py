@@ -1,6 +1,6 @@
 import pytest
 
-from wingq.cli import DEFAULT_MODEL, build_parser, format_picks, resolve_level, resolve_model
+from wingq.cli import DEFAULT_MODEL, build_parser, format_picks, lesson_text, resolve_level, resolve_model
 from wingq.select import Candidate, Pick
 from wingq.sentences import Sentence
 
@@ -30,6 +30,10 @@ def test_lesson_defaults_to_30_sentences_and_no_explicit_model():
 def test_lesson_accepts_overrides():
     args = parse("lesson", "URL", "--model", "m", "--target", "10", "--level", "Beginner 2")
     assert (args.model, args.target, args.level) == ("m", 10, "Beginner 2")
+
+
+def test_lesson_exports_to_lingq_unless_told_not_to():
+    assert (parse("lesson", "URL").no_export, parse("lesson", "URL", "--no-export").no_export) == (False, True)
 
 
 def test_vocab_defaults_to_japanese():
@@ -80,3 +84,8 @@ def test_output_shows_new_words_and_reason():
 
 def test_output_summarizes_the_selection():
     assert format_picks([PICK], total=217).startswith("217 sentences -> 1 picks")
+
+
+def test_lesson_text_is_one_sentence_per_line_without_speakers_or_reasons():
+    other = Pick(Candidate(9, Sentence("袋をお願いします。", 300.0, None), ["袋"]), "asks for a bag")
+    assert lesson_text([PICK, other]) == "これがシャルドネです。\n袋をお願いします。"

@@ -1,4 +1,6 @@
-from wingq.lingq import build_request, fetch_all, known_words_from, lingqs_from
+from urllib.parse import parse_qs
+
+from wingq.lingq import API, build_request, export_lesson, fetch_all, known_words_from, lesson_form, lesson_url, lingqs_from
 
 
 def test_request_authenticates_with_token():
@@ -37,3 +39,59 @@ def test_lingqs_keep_term_status_first_hint_and_fragment():
 
 def test_lingq_without_hints_has_no_hint():
     assert lingqs_from([{"term": "風", "status": 0, "hints": []}])[0]["hint"] is None
+
+
+# export
+
+
+def test_request_with_form_data_is_an_authenticated_post():
+    req = build_request("https://x", "abc", form={"title": "猫", "save": "true"})
+    assert (req.get_method(), req.get_header("Authorization")) == ("POST", "Token abc")
+    assert parse_qs(req.data.decode()) == {"title": ["猫"], "save": ["true"]}
+
+
+def test_lesson_form_saves_a_private_lesson_in_the_course():
+    assert lesson_form("タイトル", "一行目\n二行目", course=42) == {
+        "title": "タイトル",
+        "text": "一行目\n二行目",
+        "collection": 42,
+        "status": "private",
+        "save": "true",
+    }
+
+
+class FakeLingQ:
+    def __init__(self, courses):
+        self.courses = courses
+        self.posts = []
+
+    def get_page(self, url):
+        assert url == f"{API}/v3/ja/collections/my/"
+        return {"results": self.courses, "next": None}
+
+    def post(self, url, form):
+        self.posts.append((url, form))
+        return {"id": 7 if url.endswith("/collections/") else 99}
+
+
+def test_export_puts_the_lesson_in_the_existing_wingq_course():
+    lingq = FakeLingQ([{"id": 1, "title": "other"}, {"id": 5, "title": "wingq"}])
+    export_lesson("t", "text", "ja", lingq.get_page, lingq.post)
+    assert lingq.posts == [(f"{API}/v3/ja/lessons/import/", lesson_form("t", "text", course=5))]
+
+
+def test_export_creates_the_wingq_course_when_missing():
+    lingq = FakeLingQ([{"id": 1, "title": "other"}])
+    export_lesson("t", "text", "ja", lingq.get_page, lingq.post)
+    assert lingq.posts == [
+        (f"{API}/v3/ja/collections/", {"title": "wingq"}),
+        (f"{API}/v3/ja/lessons/import/", lesson_form("t", "text", course=7)),
+    ]
+
+
+def test_export_returns_the_new_lesson_id():
+    assert export_lesson("t", "text", "ja", FakeLingQ([]).get_page, FakeLingQ([]).post) == 99
+
+
+def test_lesson_url_opens_the_reader():
+    assert lesson_url("ja", 99) == "https://www.lingq.com/learn/ja/web/reader/99"

@@ -9,7 +9,7 @@ the sentences worth your time: the ones with just one or two words you don't kno
 (*i+1* sentences), ranked by an LLM for how useful and reusable they are.
 
 ```
-captions → sentences → score against your LingQ vocabulary → i+1 candidates → LLM picks the best
+captions → sentences → score against your LingQ vocabulary → i+1 candidates → LLM picks the best → LingQ lesson
 ```
 
 - **Your vocabulary comes from LingQ.** Known words and LingQs are downloaded and
@@ -84,7 +84,8 @@ wingq models
 
 Fetch the video's captions, find the i+1 sentences for your vocabulary, and print the
 ones the LLM picks, in video order, with timestamps, the new words and what each
-sentence teaches.
+sentence teaches. The picked sentences are then imported into LingQ as a private
+lesson in your `wingq` course (created on first use), and the lesson's link is printed.
 
 ```bash
 wingq lesson https://www.youtube.com/watch?v=6URuecMTWxU
@@ -98,6 +99,7 @@ wingq lesson <url> --model gemini-3.8-flash --level "Beginner 2" --notes "I like
 | `--model NAME` | `GEMINI_MODEL`, else `gemini-3.8-flash` | Gemini model to rank with |
 | `--level LEVEL` | your known-word count | Your level, for the LLM |
 | `--notes TEXT` | none | Anything else the LLM should know about you |
+| `--no-export` | off | Only print the picks; don't create a LingQ lesson |
 
 Accepts `watch?v=`, `youtu.be`, `/shorts/` and `/embed/` URLs, or a bare video id.
 
@@ -117,5 +119,5 @@ Code) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 
 - Sentences that continue across captions (currently split at each caption end)
 - A report to read before studying: summary, vocabulary with readings, grammar points
-- Export the curated lesson straight to LingQ
+- Use the video's title for the LingQ lesson (currently `wingq <video id>`)
 - LLM cleanup for auto-generated captions

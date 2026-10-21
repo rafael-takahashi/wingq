@@ -31,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     lesson.add_argument("--target", type=int, default=30, help="max sentences to pick")
     lesson.add_argument("--level", help="learner level (default: your known-word count)")
     lesson.add_argument("--notes", default="", help="free-form notes about you for the LLM")
+    lesson.add_argument("--no-export", action="store_true", help="only print the picks, don't create a LingQ lesson")
     return parser
 
 
@@ -52,6 +53,11 @@ def format_picks(picks: list[Pick], total: int) -> str:
         who = f"{s.speaker}：" if s.speaker else ""
         lines += ["", f"{m:02}:{sec:02}  {who}{s.text}", f"       new: {'、'.join(p.candidate.unknown)} | {p.reason}"]
     return "\n".join(lines)
+
+
+def lesson_text(picks: list[Pick]) -> str:
+    """The LingQ lesson body: the picked sentences, one per line."""
+    return "\n".join(p.candidate.sentence.text for p in picks)
 
 
 def _require(env: Mapping[str, str], name: str) -> str:
@@ -102,10 +108,21 @@ def _lesson(args, env):
         )
     except FileNotFoundError:
         sys.exit("no vocabulary yet: run `wingq vocab` first")
-    sentences = split_sentences(fetch_transcript(args.url).captions)
+    transcript = fetch_transcript(args.url)
+    sentences = split_sentences(transcript.captions)
     learner = Learner(resolve_level(args.level, len(known)), args.notes)
     picks = select(sentences, known, learner, GeminiRanker(_gemini_client(env), model), target=args.target)
     print(format_picks(picks, len(sentences)))
+    if picks and not args.no_export:
+        _export(f"wingq {transcript.video_id}", lesson_text(picks), env)
+
+
+def _export(title, text, env):
+    from wingq import lingq
+
+    key = _require(env, "LINGQ_API_KEY")
+    lesson_id = lingq.export_lesson(title, text, "ja", lingq.http_get_page(key), lingq.http_post_form(key))
+    print(f"\nLingQ lesson: {lingq.lesson_url('ja', lesson_id)}")
 
 
 def main(argv: list[str] | None = None) -> None:
