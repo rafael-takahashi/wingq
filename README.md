@@ -4,7 +4,7 @@ Turn a Japanese YouTube video you've already watched into a short, curated study
 lesson instead of a full transcript.
 
 Working through a full transcript in LingQ takes several times longer than the video,
-and much of it is either already familiar or too hard to be useful. wing-q keeps only
+and much of it is either already familiar or too hard to be useful. wingq keeps only
 the sentences worth your time: the ones with just one or two words you don't know yet
 (*i+1* sentences), ranked by an LLM for how useful and reusable they are.
 
@@ -39,8 +39,8 @@ $ wingq lesson https://www.youtube.com/watch?v=6URuecMTWxU
 Requires Python 3.14.
 
 ```bash
-git clone https://github.com/rafael-takahashi/wing-q.git
-cd wing-q
+git clone https://github.com/rafael-takahashi/wingq.git
+cd wingq
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 cp .env.example .env

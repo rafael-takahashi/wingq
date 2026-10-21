@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 API = "https://www.lingq.com/api"
 # The default Python-urllib User-Agent gets a 403
-_USER_AGENT = "Mozilla/5.0 wing-q"
+_USER_AGENT = "Mozilla/5.0 wingq"
 
 
 def build_request(url: str, key: str) -> urllib.request.Request:
