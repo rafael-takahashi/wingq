@@ -10,6 +10,7 @@ dependencies = [
     "sudachipy",
     "sudachidict_core",
     "youtube-transcript-api",
+    "google-genai",
 ]
 
 [project.optional-dependencies]

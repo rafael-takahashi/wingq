@@ -47,8 +47,14 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
   merging them anyway is harmless.
 - The known-words list contains stray English words; ignore non-Japanese entries.
 
+### LLM
+- Judgment steps go through small interfaces (e.g. `select.Ranker`) so the core stays
+  provider-agnostic and testable with fakes. Adapters live in their own module
+  (`gemini.py`).
+- Provider is Gemini (free tier), not Claude: the user's Claude Pro plan has no API access.
+
 ### Secrets and data
-- `LINGQ_API_KEY` lives in `.env`. `.env`, `data/` and `.venv/` are gitignored.
+- `LINGQ_API_KEY` and `GEMINI_API_KEY` live in `.env`. `.env`, `data/` and `.venv/` are gitignored.
 - Refresh vocabulary: `.venv/bin/python scripts/fetch_lingq.py`
 
 ### Git
