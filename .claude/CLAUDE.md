@@ -1,4 +1,4 @@
-# wing-q
+# wingq
 
 Personal tool for studying Japanese YouTube videos with LingQ. Instead of importing
 the full transcript, a pipeline turns captions into a short curated lesson plus a
@@ -29,7 +29,8 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
   fixtures instead.
 
 ### Code
-- Python 3.14, code in `src/wingq/`, tests in `tests/`, one-off scripts in `scripts/`.
+- Python 3.14, code in `src/wingq/`, tests in `tests/`. The `wingq` CLI (`cli.py`) is the
+  entry point: keep its command handlers thin glue over tested functions.
 - Type hints on public functions. Small, pure functions where possible; I/O at the edges.
 - Deterministic work (tokenizing, lemmatizing, counting unknowns) is plain code.
   The LLM only does judgment: cleanup, usefulness ranking, explanations.
@@ -60,8 +61,9 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
   deny rules in `.claude/settings.json`; never loosen them.
 - `.env.example` lists every variable the code needs, with empty values. When adding
   a new env var, add it there in the same commit. Setup: `cp .env.example .env`.
-- `LINGQ_API_KEY` and `GEMINI_API_KEY` live in `.env`. `.env`, `data/` and `.venv/` are gitignored.
-- Refresh vocabulary: `.venv/bin/python scripts/fetch_lingq.py`
+- `LINGQ_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL` and `WINGQ_LEVEL` live in `.env`. `.env`, `data/` and `.venv/` are gitignored.
+- Commands: `wingq vocab` (refresh `data/` from LingQ), `wingq models`, `wingq lesson <url>`.
+  Install: `pip install -e ".[dev]"` in `.venv`, or `pipx install -e .` for a global command.
 
 ### Git
 - Only commit when the user asks. Keep commits small: one red→green→refactor

@@ -11,7 +11,11 @@ dependencies = [
     "sudachidict_core",
     "youtube-transcript-api",
     "google-genai",
+    "python-dotenv",
 ]
+
+[project.scripts]
+wingq = "wingq.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest"]

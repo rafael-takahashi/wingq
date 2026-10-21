@@ -1,0 +1,85 @@
+import pytest
+
+from wingq.cli import DEFAULT_LEVEL, build_parser, format_picks, resolve_level, resolve_model
+from wingq.select import Candidate, Pick
+from wingq.sentences import Sentence
+
+
+def parse(*argv):
+    return build_parser().parse_args(argv)
+
+
+# parser
+
+
+def test_a_command_is_required():
+    with pytest.raises(SystemExit):
+        parse()
+
+
+def test_lesson_takes_a_url():
+    args = parse("lesson", "https://youtu.be/6URuecMTWxU")
+    assert (args.command, args.url) == ("lesson", "https://youtu.be/6URuecMTWxU")
+
+
+def test_lesson_defaults_to_30_sentences_and_no_explicit_model():
+    args = parse("lesson", "URL")
+    assert (args.target, args.model, args.level) == (30, None, None)
+
+
+def test_lesson_accepts_overrides():
+    args = parse("lesson", "URL", "--model", "m", "--target", "10", "--level", "Beginner 2")
+    assert (args.model, args.target, args.level) == ("m", 10, "Beginner 2")
+
+
+def test_vocab_defaults_to_japanese():
+    assert parse("vocab").lang == "ja"
+
+
+def test_models_takes_no_arguments():
+    assert parse("models").command == "models"
+
+
+# settings
+
+
+def test_model_flag_wins_over_env():
+    assert resolve_model("flag-model", {"GEMINI_MODEL": "env-model"}) == "flag-model"
+
+
+def test_model_falls_back_to_env():
+    assert resolve_model(None, {"GEMINI_MODEL": "env-model"}) == "env-model"
+
+
+def test_missing_model_exits_with_a_hint():
+    with pytest.raises(SystemExit) as e:
+        resolve_model(None, {})
+    assert "wingq models" in str(e.value)
+
+
+def test_level_flag_wins_over_env():
+    assert resolve_level("Beginner 2", {"WINGQ_LEVEL": "Intermediate 1"}) == "Beginner 2"
+
+
+def test_level_falls_back_to_env_then_default():
+    assert resolve_level(None, {"WINGQ_LEVEL": "Intermediate 1"}) == "Intermediate 1"
+    assert resolve_level(None, {}) == DEFAULT_LEVEL
+
+
+# output
+
+
+PICK = Pick(Candidate(3, Sentence("これがシャルドネです。", 125.0, "佐野さん"), ["シャルドネ"]), "names a grape")
+
+
+def test_output_shows_timestamp_speaker_and_sentence():
+    assert "02:05  佐野さん：これがシャルドネです。" in format_picks([PICK], total=217)
+
+
+def test_output_shows_new_words_and_reason():
+    out = format_picks([PICK], total=217)
+    assert "シャルドネ" in out.splitlines()[-1] and "names a grape" in out
+
+
+def test_output_summarizes_the_selection():
+    assert format_picks([PICK], total=217).startswith("217 sentences -> 1 picks")
