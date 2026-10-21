@@ -1,0 +1,99 @@
+import pytest
+from youtube_transcript_api import FetchedTranscriptSnippet, NoTranscriptFound
+
+from wingq.captions import Caption, CaptionsNotFound, fetch_transcript, parse_video_id
+
+VID = "dQw4w9WgXcQ"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"https://www.youtube.com/watch?v={VID}",
+        f"https://www.youtube.com/watch?v={VID}&list=PLxyz&index=3",
+        f"https://m.youtube.com/watch?v={VID}",
+        f"https://youtu.be/{VID}?t=42",
+        f"https://www.youtube.com/shorts/{VID}",
+        f"https://www.youtube.com/embed/{VID}",
+        VID,
+    ],
+)
+def test_parse_video_id_accepts_common_url_forms(url):
+    assert parse_video_id(url) == VID
+
+
+@pytest.mark.parametrize("bad", ["https://example.com/watch?v=" + VID, "not a video", ""])
+def test_parse_video_id_rejects_non_youtube_input(bad):
+    with pytest.raises(ValueError):
+        parse_video_id(bad)
+
+
+# Fakes mirroring youtube_transcript_api's TranscriptList / Transcript
+
+
+class FakeTrack:
+    def __init__(self, snippets, is_generated):
+        self._snippets = snippets
+        self.is_generated = is_generated
+
+    def fetch(self):
+        return [FetchedTranscriptSnippet(text=t, start=s, duration=d) for t, s, d in self._snippets]
+
+
+class FakeTrackList:
+    def __init__(self, manual=None, generated=None):
+        self._manual = manual
+        self._generated = generated
+
+    def find_manually_created_transcript(self, langs):
+        return self._find(self._manual, langs)
+
+    def find_generated_transcript(self, langs):
+        return self._find(self._generated, langs)
+
+    def _find(self, track, langs):
+        if track is None:
+            raise NoTranscriptFound(VID, langs, self)
+        return track
+
+
+class FakeApi:
+    def __init__(self, tracks):
+        self._tracks = tracks
+        self.requested = None
+
+    def list(self, video_id):
+        self.requested = video_id
+        return self._tracks
+
+
+MANUAL = FakeTrack([("こんにちは", 0.0, 1.5), ("今日は晴れです", 1.5, 2.0)], is_generated=False)
+GENERATED = FakeTrack([("こんにちわ", 0.0, 1.5)], is_generated=True)
+
+
+def test_fetch_prefers_manual_captions_over_generated():
+    t = fetch_transcript(VID, api=FakeApi(FakeTrackList(manual=MANUAL, generated=GENERATED)))
+    assert not t.is_generated
+    assert t.captions[0].text == "こんにちは"
+
+
+def test_fetch_falls_back_to_generated_captions():
+    t = fetch_transcript(VID, api=FakeApi(FakeTrackList(generated=GENERATED)))
+    assert t.is_generated
+
+
+def test_fetch_maps_snippets_to_captions_with_timing():
+    t = fetch_transcript(VID, api=FakeApi(FakeTrackList(manual=MANUAL)))
+    assert t.captions == [Caption("こんにちは", 0.0, 1.5), Caption("今日は晴れです", 1.5, 2.0)]
+    assert t.video_id == VID
+
+
+def test_fetch_without_japanese_captions_raises():
+    with pytest.raises(CaptionsNotFound):
+        fetch_transcript(VID, api=FakeApi(FakeTrackList()))
+
+
+def test_fetch_accepts_a_url():
+    api = FakeApi(FakeTrackList(manual=MANUAL))
+    fetch_transcript(f"https://youtu.be/{VID}", api=api)
+    assert api.requested == VID

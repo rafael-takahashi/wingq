@@ -1,0 +1,66 @@
+"""Fetch Japanese captions for a YouTube video."""
+
+import re
+from dataclasses import dataclass
+from urllib.parse import parse_qs, urlparse
+
+from youtube_transcript_api import NoTranscriptFound, YouTubeTranscriptApi
+
+_VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+
+
+@dataclass(frozen=True)
+class Caption:
+    text: str
+    start: float  # seconds
+    duration: float
+
+
+@dataclass(frozen=True)
+class Transcript:
+    video_id: str
+    captions: list[Caption]
+    is_generated: bool  # auto-generated (ASR) captions are noisier
+
+
+class CaptionsNotFound(Exception):
+    pass
+
+
+def parse_video_id(url_or_id: str) -> str:
+    """Video id from a watch, youtu.be, shorts or embed URL, or a bare id."""
+    if _VIDEO_ID.fullmatch(url_or_id):
+        return url_or_id
+    url = urlparse(url_or_id)
+    host = url.hostname or ""
+    if host == "youtu.be":
+        candidate = url.path.lstrip("/")
+    elif host == "youtube.com" or host.endswith(".youtube.com"):
+        if url.path == "/watch":
+            candidate = parse_qs(url.query).get("v", [""])[0]
+        else:
+            parts = url.path.strip("/").split("/")
+            candidate = parts[1] if len(parts) == 2 and parts[0] in ("shorts", "embed") else ""
+    else:
+        candidate = ""
+    if not _VIDEO_ID.fullmatch(candidate):
+        raise ValueError(f"not a YouTube video URL or id: {url_or_id!r}")
+    return candidate
+
+
+def fetch_transcript(video_id: str, api=None, lang: str = "ja") -> Transcript:
+    """Captions in `lang`, preferring manually created over auto-generated.
+
+    `api` is a YouTubeTranscriptApi instance; tests pass a fake.
+    `video_id` may also be a URL.
+    """
+    video_id = parse_video_id(video_id)
+    tracks = (api or YouTubeTranscriptApi()).list(video_id)
+    for find in (tracks.find_manually_created_transcript, tracks.find_generated_transcript):
+        try:
+            track = find([lang])
+        except NoTranscriptFound:
+            continue
+        captions = [Caption(s.text, s.start, s.duration) for s in track.fetch()]
+        return Transcript(video_id, captions, track.is_generated)
+    raise CaptionsNotFound(f"no {lang} captions for {video_id}")
