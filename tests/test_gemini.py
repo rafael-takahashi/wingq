@@ -1,8 +1,9 @@
 from types import SimpleNamespace
 
 import pytest
+from google.genai import errors
 
-from wingq.gemini import GeminiRanker, Ranking, RankerError
+from wingq.gemini import GeminiRanker, Ranking, RankerError, http_options
 from wingq.select import RankedPick
 
 
@@ -46,3 +47,19 @@ def test_requests_json_matching_the_ranking_schema():
 def test_unparseable_response_raises():
     with pytest.raises(RankerError):
         GeminiRanker(fake_client(None), model="some-model")("prompt")
+
+
+class OverloadedModels:
+    def generate_content(self, **_):
+        raise errors.ServerError(503, {"error": {"code": 503, "message": "high demand", "status": "UNAVAILABLE"}})
+
+
+def test_api_error_raises_with_a_hint_to_retry_or_switch_model():
+    ranker = GeminiRanker(SimpleNamespace(models=OverloadedModels()), model="some-model")
+    with pytest.raises(RankerError) as e:
+        ranker("prompt")
+    assert "some-model" in str(e.value) and "--model" in str(e.value) and "high demand" in str(e.value)
+
+
+def test_client_retries_failed_requests_a_few_times():
+    assert http_options().retry_options.attempts >= 3

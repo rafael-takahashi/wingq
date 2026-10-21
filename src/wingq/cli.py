@@ -88,7 +88,9 @@ def _vocab(args, env):
 def _gemini_client(env):
     from google import genai
 
-    return genai.Client(api_key=_require(env, "GEMINI_API_KEY"))
+    from wingq.gemini import http_options
+
+    return genai.Client(api_key=_require(env, "GEMINI_API_KEY"), http_options=http_options())
 
 
 def _models(args, env):
@@ -100,7 +102,7 @@ def _models(args, env):
 
 def _lesson(args, env):
     from wingq.captions import fetch_transcript, video_title
-    from wingq.gemini import GeminiRanker
+    from wingq.gemini import GeminiRanker, RankerError
     from wingq.select import Learner, select
     from wingq.sentences import split_sentences
     from wingq.vocab import build_known_lemmas
@@ -117,7 +119,10 @@ def _lesson(args, env):
     title = lesson_title(video_title(transcript.video_id, _get_json))
     sentences = split_sentences(transcript.captions)
     learner = Learner(resolve_level(args.level, len(known)), args.notes)
-    picks = select(sentences, known, learner, GeminiRanker(_gemini_client(env), model), target=args.target)
+    try:
+        picks = select(sentences, known, learner, GeminiRanker(_gemini_client(env), model), target=args.target)
+    except RankerError as e:
+        sys.exit(str(e))
     print(format_picks(picks, len(sentences)))
     if picks and not args.no_export:
         _export(title, lesson_text(picks), env)
