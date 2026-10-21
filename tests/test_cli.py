@@ -1,6 +1,6 @@
 import pytest
 
-from wingq.cli import DEFAULT_LEVEL, build_parser, format_picks, resolve_level, resolve_model
+from wingq.cli import DEFAULT_LEVEL, DEFAULT_MODEL, build_parser, format_picks, resolve_level, resolve_model
 from wingq.select import Candidate, Pick
 from wingq.sentences import Sentence
 
@@ -51,10 +51,8 @@ def test_model_falls_back_to_env():
     assert resolve_model(None, {"GEMINI_MODEL": "env-model"}) == "env-model"
 
 
-def test_missing_model_exits_with_a_hint():
-    with pytest.raises(SystemExit) as e:
-        resolve_model(None, {})
-    assert "wingq models" in str(e.value)
+def test_model_defaults_to_a_flash_model_when_unset():
+    assert resolve_model(None, {}) == DEFAULT_MODEL == "gemini-3.8-flash"
 
 
 def test_level_flag_wins_over_env():

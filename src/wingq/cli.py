@@ -10,6 +10,7 @@ from pathlib import Path
 from wingq.select import Pick
 
 DEFAULT_LEVEL = "Beginner 1"
+DEFAULT_MODEL = "gemini-3.8-flash"
 
 # Editable install: src/wingq/cli.py -> repo root, where .env and data/ live
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     lesson = commands.add_parser("lesson", help="pick the most useful sentences from a video")
     lesson.add_argument("url")
-    lesson.add_argument("--model", help="Gemini model (default: GEMINI_MODEL)")
+    lesson.add_argument("--model", help=f"Gemini model (default: GEMINI_MODEL or {DEFAULT_MODEL!r})")
     lesson.add_argument("--target", type=int, default=30, help="max sentences to pick")
     lesson.add_argument("--level", help=f"learner level (default: WINGQ_LEVEL or {DEFAULT_LEVEL!r})")
     lesson.add_argument("--notes", default="", help="free-form notes about you for the LLM")
@@ -35,11 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def resolve_model(flag: str | None, env: Mapping[str, str]) -> str:
-    """--model, else GEMINI_MODEL; exits with a hint when neither is set."""
-    model = flag or env.get("GEMINI_MODEL")
-    if not model:
-        sys.exit("no Gemini model: pass --model or set GEMINI_MODEL in .env (see `wingq models`)")
-    return model
+    """--model, else GEMINI_MODEL, else DEFAULT_MODEL."""
+    return flag or env.get("GEMINI_MODEL") or DEFAULT_MODEL
 
 
 def resolve_level(flag: str | None, env: Mapping[str, str]) -> str:

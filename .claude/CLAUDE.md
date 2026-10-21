@@ -61,7 +61,8 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
   deny rules in `.claude/settings.json`; never loosen them.
 - `.env.example` lists every variable the code needs, with empty values. When adding
   a new env var, add it there in the same commit. Setup: `cp .env.example .env`.
-- `LINGQ_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL` and `WINGQ_LEVEL` live in `.env`. `.env`, `data/` and `.venv/` are gitignored.
+- `LINGQ_API_KEY` and `GEMINI_API_KEY` live in `.env`; optional overrides `GEMINI_MODEL`
+  and `WINGQ_LEVEL` too. `.env`, `data/` and `.venv/` are gitignored.
 - Commands: `wingq vocab` (refresh `data/` from LingQ), `wingq models`, `wingq lesson <url>`.
   Install: `pip install -e ".[dev]"` in `.venv`, or `pipx install -e .` for a global command.
 

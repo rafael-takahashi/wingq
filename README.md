@@ -52,7 +52,7 @@ Fill in `.env`:
 |---|---|
 | `LINGQ_API_KEY` | Your LingQ API key, from https://www.lingq.com/accounts/apikey/ |
 | `GEMINI_API_KEY` | A Gemini API key (free tier works), from https://aistudio.google.com/apikey |
-| `GEMINI_MODEL` | Default model for `wingq lesson`. Pick one from `wingq models` |
+| `GEMINI_MODEL` | Optional. Overrides the default model (`gemini-3.8-flash`). Pick one from `wingq models` |
 | `WINGQ_LEVEL` | Your level, passed to the LLM. Defaults to `Beginner 1` |
 
 To use `wingq` from any directory without activating the venv, install it with
@@ -74,7 +74,8 @@ wingq vocab --lang ja    # same, explicit
 
 ### `wingq models`
 
-List the Gemini models your key can use. Put the one you want in `GEMINI_MODEL`.
+List the Gemini models your key can use. wingq defaults to `gemini-3.8-flash`; to use
+another, pass `--model` or set `GEMINI_MODEL`.
 
 ```bash
 wingq models
@@ -95,7 +96,7 @@ wingq lesson <url> --model gemini-3.8-flash --level "Beginner 2" --notes "I like
 | Option | Default | |
 |---|---|---|
 | `--target N` | `30` | Maximum number of sentences to pick |
-| `--model NAME` | `GEMINI_MODEL` | Gemini model to rank with |
+| `--model NAME` | `GEMINI_MODEL`, else `gemini-3.8-flash` | Gemini model to rank with |
 | `--level LEVEL` | `WINGQ_LEVEL`, else `Beginner 1` | Your level, for the LLM |
 | `--notes TEXT` | none | Anything else the LLM should know about you |
 
