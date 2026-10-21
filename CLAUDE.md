@@ -1,0 +1,53 @@
+# wing-q
+
+Personal tool for studying Japanese YouTube videos with LingQ. Instead of importing
+the full transcript, a pipeline turns captions into a short curated lesson plus a
+report, tuned to the user's known vocabulary.
+
+Pipeline: captions → clean (LLM) → tokenize (Sudachi) → score vs known words →
+select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
+
+## Development rules
+
+### TDD is mandatory
+1. **Red**: write a failing test for the next small behavior first. Run it and confirm
+   it fails *for the right reason* (an assertion or `NotImplementedError`, not a typo
+   or import error).
+2. **Green**: write the minimum code that makes it pass. No speculative features.
+3. **Refactor**: clean up with all tests green. Run the full suite after.
+- No production code without a failing test that demands it.
+- Never weaken, skip or delete a test to make it pass. If a test is wrong, say so and
+  fix it as its own step.
+- One behavior per test; test names describe the behavior
+  (`test_conjugated_known_word_counts_as_its_dictionary_form`).
+
+### Tests
+- Run: `.venv/bin/pytest`
+- Tests never hit the network or the LLM. Use fixtures/fakes for LingQ, YouTube and
+  LLM calls. Sudachi is deterministic and local, so tests may use it directly.
+- Never depend on `data/` (the user's real vocabulary) in tests. Build small inline
+  fixtures instead.
+
+### Code
+- Python 3.14, code in `src/wingq/`, tests in `tests/`, one-off scripts in `scripts/`.
+- Type hints on public functions. Small, pure functions where possible; I/O at the edges.
+- Deterministic work (tokenizing, lemmatizing, counting unknowns) is plain code.
+  The LLM only does judgment: cleanup, usefulness ranking, explanations.
+- Words are compared by Sudachi dictionary form (`dictionary_form()`), never surface
+  form. LingQ stores surface forms, so normalize on the way in.
+- Add dependencies to `pyproject.toml`, then install into `.venv`.
+
+### Domain notes
+- LingQ API: `Authorization: Token <key>` plus a non-default User-Agent (the Python
+  default gets a 403). Known words: `GET /api/v2/{lang}/known-words/`. LingQs:
+  `GET /api/v3/{lang}/cards/`.
+- LingQ card status: 0 new, 1 recognized, 2 familiar, 3 learned. Status 3 counts as known.
+- The known-words list contains stray English words; ignore non-Japanese entries.
+
+### Secrets and data
+- `LINGQ_API_KEY` lives in `.env`. `.env`, `data/` and `.venv/` are gitignored.
+- Refresh vocabulary: `.venv/bin/python scripts/fetch_lingq.py`
+
+### Git
+- Only commit when the user asks. Keep commits small: one red→green→refactor
+  cycle each is ideal.
