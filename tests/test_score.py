@@ -31,3 +31,11 @@ def test_too_many_unknowns_is_not_i_plus_n():
 
 def test_unknowns_up_to_n_is_i_plus_n():
     assert is_i_plus_n("猫と犬が好き", {"好き"}, n=2)
+
+
+def test_spelling_variant_of_known_word_is_known():
+    assert unknown_lemmas("すてきなトンネル", {"素敵", "トンネル"}) == []
+
+
+def test_unknown_word_is_reported_in_dictionary_form_not_normalized_form():
+    assert unknown_lemmas("すてきなトンネル", {"トンネル"}) == ["すてき"]

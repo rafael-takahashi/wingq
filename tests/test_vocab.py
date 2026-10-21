@@ -16,3 +16,7 @@ def test_lingqs_below_learned_are_not_known():
 
 def test_non_japanese_known_words_are_ignored():
     assert build_known_lemmas(["the", "korean", "猫"], []) == {"猫"}
+
+
+def test_known_words_are_stored_in_normalized_form():
+    assert build_known_lemmas(["ひとり"], []) == {"一人"}

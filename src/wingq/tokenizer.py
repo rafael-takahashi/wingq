@@ -13,6 +13,7 @@ _NON_CONTENT_POS = {"助詞", "助動詞", "補助記号", "記号", "空白", "
 class Token:
     surface: str
     lemma: str  # Sudachi dictionary form
+    norm: str  # Sudachi normalized form, for matching spelling variants
     pos: str  # top-level part of speech, e.g. 名詞, 動詞, 助詞
 
 
@@ -25,12 +26,16 @@ def tokenize(text: str) -> list[Token]:
     if not text:
         return []
     return [
-        Token(m.surface(), m.dictionary_form(), m.part_of_speech()[0])
+        Token(m.surface(), m.dictionary_form(), m.normalized_form(), m.part_of_speech()[0])
         for m in _tokenizer().tokenize(text)
     ]
 
 
-def content_lemmas(text: str) -> list[str]:
-    """Lemmas of content words in order, without particles, auxiliaries,
+def content_tokens(text: str) -> list[Token]:
+    """Content-word tokens in order, without particles, auxiliaries,
     punctuation or interjections."""
-    return [t.lemma for t in tokenize(text) if t.pos not in _NON_CONTENT_POS]
+    return [t for t in tokenize(text) if t.pos not in _NON_CONTENT_POS]
+
+
+def content_lemmas(text: str) -> list[str]:
+    return [t.lemma for t in content_tokens(text)]

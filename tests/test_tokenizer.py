@@ -23,3 +23,11 @@ def test_content_lemmas_drop_interjections():
 
 def test_content_lemmas_of_empty_text_is_empty():
     assert content_lemmas("") == []
+
+
+def test_tokenize_gives_normalized_form_of_kana_spelling():
+    assert tokenize("ひとり")[0].norm == "一人"
+
+
+def test_digit_width_variants_share_a_normalized_form():
+    assert tokenize("１人")[0].norm == tokenize("一人")[0].norm

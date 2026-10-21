@@ -33,8 +33,9 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
 - Type hints on public functions. Small, pure functions where possible; I/O at the edges.
 - Deterministic work (tokenizing, lemmatizing, counting unknowns) is plain code.
   The LLM only does judgment: cleanup, usefulness ranking, explanations.
-- Words are compared by Sudachi dictionary form (`dictionary_form()`), never surface
-  form. LingQ stores surface forms, so normalize on the way in.
+- Words are compared by Sudachi normalized form (`Token.norm`: ひとり/１人 → 一人),
+  never surface form, and displayed by dictionary form (`Token.lemma`). LingQ stores
+  surface forms, so normalize on the way in.
 - Add dependencies to `pyproject.toml`, then install into `.venv`.
 
 ### Domain notes
