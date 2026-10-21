@@ -1,6 +1,12 @@
 """Japanese tokenization via Sudachi."""
 
 from dataclasses import dataclass
+from functools import cache
+
+from sudachipy import Dictionary, SplitMode
+
+# Grammar and noise, not vocabulary worth scoring
+_NON_CONTENT_POS = {"助詞", "助動詞", "補助記号", "記号", "空白", "感動詞"}
 
 
 @dataclass(frozen=True)
@@ -10,11 +16,21 @@ class Token:
     pos: str  # top-level part of speech, e.g. 名詞, 動詞, 助詞
 
 
+@cache
+def _tokenizer():
+    return Dictionary(dict="core").tokenizer(mode=SplitMode.C)
+
+
 def tokenize(text: str) -> list[Token]:
-    raise NotImplementedError
+    if not text:
+        return []
+    return [
+        Token(m.surface(), m.dictionary_form(), m.part_of_speech()[0])
+        for m in _tokenizer().tokenize(text)
+    ]
 
 
 def content_lemmas(text: str) -> list[str]:
     """Lemmas of content words in order, without particles, auxiliaries,
     punctuation or interjections."""
-    raise NotImplementedError
+    return [t.lemma for t in tokenize(text) if t.pos not in _NON_CONTENT_POS]
