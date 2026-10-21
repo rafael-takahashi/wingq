@@ -56,7 +56,8 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
 ### Secrets and data
 - **Never read `.env`**: no Read tool, `cat`, `grep`, `head`, `source` or any other
   command that prints or inspects it, not even to check whether a key is set. Scripts
-  may load it at runtime. If a key seems missing, ask the user to check.
+  may load it at runtime. If a key seems missing, ask the user to check. Enforced by
+  deny rules in `.claude/settings.json`; never loosen them.
 - `.env.example` lists every variable the code needs, with empty values. When adding
   a new env var, add it there in the same commit. Setup: `cp .env.example .env`.
 - `LINGQ_API_KEY` and `GEMINI_API_KEY` live in `.env`. `.env`, `data/` and `.venv/` are gitignored.
