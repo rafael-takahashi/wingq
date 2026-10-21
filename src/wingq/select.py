@@ -32,7 +32,7 @@ class Pick:
 
 @dataclass(frozen=True)
 class Learner:
-    level: str  # e.g. "Beginner 1"
+    level: str  # e.g. "knows 1,850 Japanese words" or "Beginner 1"
     notes: str = ""  # free-form: interests, goals, known weak spots
 
 

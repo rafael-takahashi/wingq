@@ -9,7 +9,6 @@ from pathlib import Path
 
 from wingq.select import Pick
 
-DEFAULT_LEVEL = "Beginner 1"
 DEFAULT_MODEL = "gemini-3.8-flash"
 
 # Editable install: src/wingq/cli.py -> repo root, where .env and data/ live
@@ -30,7 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     lesson.add_argument("url")
     lesson.add_argument("--model", help=f"Gemini model (default: GEMINI_MODEL or {DEFAULT_MODEL!r})")
     lesson.add_argument("--target", type=int, default=30, help="max sentences to pick")
-    lesson.add_argument("--level", help=f"learner level (default: WINGQ_LEVEL or {DEFAULT_LEVEL!r})")
+    lesson.add_argument("--level", help="learner level (default: your known-word count)")
     lesson.add_argument("--notes", default="", help="free-form notes about you for the LLM")
     return parser
 
@@ -40,9 +39,9 @@ def resolve_model(flag: str | None, env: Mapping[str, str]) -> str:
     return flag or env.get("GEMINI_MODEL") or DEFAULT_MODEL
 
 
-def resolve_level(flag: str | None, env: Mapping[str, str]) -> str:
-    """--level, else WINGQ_LEVEL, else DEFAULT_LEVEL."""
-    return flag or env.get("WINGQ_LEVEL") or DEFAULT_LEVEL
+def resolve_level(flag: str | None, known_words: int) -> str:
+    """--level, else a description of the known vocabulary size."""
+    return flag or f"knows {known_words:,} Japanese words"
 
 
 def format_picks(picks: list[Pick], total: int) -> str:
@@ -104,7 +103,7 @@ def _lesson(args, env):
     except FileNotFoundError:
         sys.exit("no vocabulary yet: run `wingq vocab` first")
     sentences = split_sentences(fetch_transcript(args.url).captions)
-    learner = Learner(resolve_level(args.level, env), args.notes)
+    learner = Learner(resolve_level(args.level, len(known)), args.notes)
     picks = select(sentences, known, learner, GeminiRanker(_gemini_client(env), model), target=args.target)
     print(format_picks(picks, len(sentences)))
 

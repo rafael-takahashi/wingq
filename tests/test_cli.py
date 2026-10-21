@@ -1,6 +1,6 @@
 import pytest
 
-from wingq.cli import DEFAULT_LEVEL, DEFAULT_MODEL, build_parser, format_picks, resolve_level, resolve_model
+from wingq.cli import DEFAULT_MODEL, build_parser, format_picks, resolve_level, resolve_model
 from wingq.select import Candidate, Pick
 from wingq.sentences import Sentence
 
@@ -55,13 +55,12 @@ def test_model_defaults_to_a_flash_model_when_unset():
     assert resolve_model(None, {}) == DEFAULT_MODEL == "gemini-3.8-flash"
 
 
-def test_level_flag_wins_over_env():
-    assert resolve_level("Beginner 2", {"WINGQ_LEVEL": "Intermediate 1"}) == "Beginner 2"
+def test_level_flag_wins_over_known_word_count():
+    assert resolve_level("Beginner 2", known_words=1850) == "Beginner 2"
 
 
-def test_level_falls_back_to_env_then_default():
-    assert resolve_level(None, {"WINGQ_LEVEL": "Intermediate 1"}) == "Intermediate 1"
-    assert resolve_level(None, {}) == DEFAULT_LEVEL
+def test_level_without_flag_describes_the_known_word_count():
+    assert resolve_level(None, known_words=1850) == "knows 1,850 Japanese words"
 
 
 # output

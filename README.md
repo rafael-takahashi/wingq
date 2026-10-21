@@ -53,7 +53,6 @@ Fill in `.env`:
 | `LINGQ_API_KEY` | Your LingQ API key, from https://www.lingq.com/accounts/apikey/ |
 | `GEMINI_API_KEY` | A Gemini API key (free tier works), from https://aistudio.google.com/apikey |
 | `GEMINI_MODEL` | Optional. Overrides the default model (`gemini-3.8-flash`). Pick one from `wingq models` |
-| `WINGQ_LEVEL` | Your level, passed to the LLM. Defaults to `Beginner 1` |
 
 To use `wingq` from any directory without activating the venv, install it with
 [pipx](https://pipx.pypa.io) instead: `pipx install -e .`
@@ -97,7 +96,7 @@ wingq lesson <url> --model gemini-3.8-flash --level "Beginner 2" --notes "I like
 |---|---|---|
 | `--target N` | `30` | Maximum number of sentences to pick |
 | `--model NAME` | `GEMINI_MODEL`, else `gemini-3.8-flash` | Gemini model to rank with |
-| `--level LEVEL` | `WINGQ_LEVEL`, else `Beginner 1` | Your level, for the LLM |
+| `--level LEVEL` | your known-word count | Your level, for the LLM |
 | `--notes TEXT` | none | Anything else the LLM should know about you |
 
 Accepts `watch?v=`, `youtu.be`, `/shorts/` and `/embed/` URLs, or a bare video id.
