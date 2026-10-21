@@ -68,3 +68,6 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
 ### Git
 - Only commit when the user asks. Keep commits small: one red→green→refactor
   cycle each is ideal.
+- Use Conventional Commits: `<type>(<optional scope>): <description>`, with types
+  like `feat`, `fix`, `test`, `refactor`, `docs`, `chore`, `build`
+  (e.g. `feat(select): rank i+1 sentences with the LLM`).
