@@ -1,0 +1,121 @@
+# wingq
+
+Turn a Japanese YouTube video you've already watched into a short, curated study
+lesson instead of a full transcript.
+
+Working through a full transcript in LingQ takes several times longer than the video,
+and much of it is either already familiar or too hard to be useful. wing-q keeps only
+the sentences worth your time: the ones with just one or two words you don't know yet
+(*i+1* sentences), ranked by an LLM for how useful and reusable they are.
+
+```
+captions → sentences → score against your LingQ vocabulary → i+1 candidates → LLM picks the best
+```
+
+- **Your vocabulary comes from LingQ.** Known words and LingQs are downloaded and
+  normalized with [Sudachi](https://github.com/WorksApplications/sudachi.rs), so
+  conjugations (行きました → 行く) and spelling variants (ひとり / １人 → 一人) count
+  as the same word.
+- **Deterministic work is plain code.** Tokenizing, matching and counting unknown words
+  never go through the LLM. The LLM (Gemini) only judges which candidates are most
+  worth studying and explains what each one teaches.
+- **Japanese only** for now, and works best with manually created captions.
+
+## Example
+
+```
+$ wingq lesson https://www.youtube.com/watch?v=6URuecMTWxU
+217 sentences -> 30 picks
+...
+16:15  １箱を２人で分けることにしました
+       new: 箱、分ける | Teaches the counter 箱 (box) and the verb 分ける (to share/divide) with the grammar 〜ことにする (decide to).
+
+16:43  私：袋をお願いしてもいいでしょうか？
+       new: 袋 | Teaches how to politely ask for a plastic bag, an essential everyday shopping phrase.
+```
+
+## Setup
+
+Requires Python 3.14.
+
+```bash
+git clone https://github.com/rafael-takahashi/wing-q.git
+cd wing-q
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+cp .env.example .env
+```
+
+Fill in `.env`:
+
+| Variable | What it is |
+|---|---|
+| `LINGQ_API_KEY` | Your LingQ API key, from https://www.lingq.com/accounts/apikey/ |
+| `GEMINI_API_KEY` | A Gemini API key (free tier works), from https://aistudio.google.com/apikey |
+| `GEMINI_MODEL` | Default model for `wingq lesson`. Pick one from `wingq models` |
+| `WINGQ_LEVEL` | Your level, passed to the LLM. Defaults to `Beginner 1` |
+
+To use `wingq` from any directory without activating the venv, install it with
+[pipx](https://pipx.pypa.io) instead: `pipx install -e .`
+
+## Usage
+
+Activate the venv first (`source .venv/bin/activate`), or use a pipx install.
+
+### `wingq vocab`
+
+Download your known words and LingQs from LingQ into `data/`. Run it once before your
+first lesson, and again whenever your vocabulary has grown.
+
+```bash
+wingq vocab              # Japanese
+wingq vocab --lang ja    # same, explicit
+```
+
+### `wingq models`
+
+List the Gemini models your key can use. Put the one you want in `GEMINI_MODEL`.
+
+```bash
+wingq models
+```
+
+### `wingq lesson <url>`
+
+Fetch the video's captions, find the i+1 sentences for your vocabulary, and print the
+ones the LLM picks, in video order, with timestamps, the new words and what each
+sentence teaches.
+
+```bash
+wingq lesson https://www.youtube.com/watch?v=6URuecMTWxU
+wingq lesson https://youtu.be/6URuecMTWxU --target 15
+wingq lesson <url> --model gemini-3.8-flash --level "Beginner 2" --notes "I like cooking videos"
+```
+
+| Option | Default | |
+|---|---|---|
+| `--target N` | `30` | Maximum number of sentences to pick |
+| `--model NAME` | `GEMINI_MODEL` | Gemini model to rank with |
+| `--level LEVEL` | `WINGQ_LEVEL`, else `Beginner 1` | Your level, for the LLM |
+| `--notes TEXT` | none | Anything else the LLM should know about you |
+
+Accepts `watch?v=`, `youtu.be`, `/shorts/` and `/embed/` URLs, or a bare video id.
+
+## Development
+
+The project is built test-first: every behavior gets a failing test before the code.
+Tests never touch the network or the LLM.
+
+```bash
+.venv/bin/pytest
+```
+
+CI runs the suite on every push. Project conventions for contributors (and for Claude
+Code) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
+
+## Roadmap
+
+- Sentences that continue across captions (currently split at each caption end)
+- A report to read before studying: summary, vocabulary with readings, grammar points
+- Export the curated lesson straight to LingQ
+- LLM cleanup for auto-generated captions
