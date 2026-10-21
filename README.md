@@ -25,14 +25,22 @@ captions → sentences → score against your LingQ vocabulary → i+1 candidate
 
 ```
 $ wingq lesson https://www.youtube.com/watch?v=6URuecMTWxU
-217 sentences -> 30 picks
-...
-16:15  １箱を２人で分けることにしました
-       new: 箱、分ける | Teaches the counter 箱 (box) and the verb 分ける (to share/divide) with the grammar 〜ことにする (decide to).
+Fetching captions… 217 sentences, 107 candidates (1s)
+Ranking with gemini-3.8-flash… 30 picks (42s)
 
-16:43  私：袋をお願いしてもいいでしょうか？
-       new: 袋 | Teaches how to politely ask for a plastic bag, an essential everyday shopping phrase.
+12:11  果物を育てるのは、本当に大変です
+       果物 fruit, 育てる grow · 〜のは nominalizer
+
+16:15  １箱を２人で分けることにしました
+       箱 box, 分ける share · 〜ことにする decide to
+...
+
+Exporting to LingQ… done (2s)
+LingQ lesson: https://www.lingq.com/learn/ja/web/reader/...
 ```
+
+In a terminal the new words are highlighted in each sentence, and the step being
+worked on shows a running timer.
 
 ## Setup
 
@@ -83,8 +91,8 @@ wingq models
 ### `wingq lesson <url>`
 
 Fetch the video's captions, find the i+1 sentences for your vocabulary, and print the
-ones the LLM picks, in video order, with timestamps, the new words and what each
-sentence teaches. The picked sentences are then imported into LingQ as a private
+ones the LLM picks, in video order, with timestamps, the new words highlighted and a
+short note on what each sentence teaches. The picked sentences are then imported into LingQ as a private
 lesson titled `<video title> | wingq`, in your `wingq` course (created on first use),
 and the lesson's link is printed.
 

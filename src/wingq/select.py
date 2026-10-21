@@ -70,8 +70,13 @@ learner could reuse, and make sense on their own. Skip candidates whose unknown 
 is a proper noun, a one-off technical term, or a mis-tokenized fragment, and skip
 filler or greetings with little to learn.
 
-Return the candidate ids in priority order, most useful first, each with a one-line
-reason in English saying what the sentence teaches.
+Return the candidate ids in priority order, most useful first, each with a terse
+English note of what the sentence teaches: each unknown word with a short gloss, then
+the grammar point worth noticing if there is one, separated by " · ". No full
+sentences, no "Teaches", at most about 10 words. For example:
+  歩く walk · 〜と conditional
+  冊 counter for books
+  閉まる close (intransitive) · 〜たかったのですが unfulfilled wish
 
 ## Transcript
 {transcript}
@@ -87,14 +92,12 @@ def _line(s: Sentence) -> str:
 
 def select(
     sentences: list[Sentence],
-    known: set[str],
+    candidates: list[Candidate],
     learner: Learner,
     ranker: Ranker,
     target: int = 30,
-    max_unknown: int = 2,
 ) -> list[Pick]:
-    """Up to `target` picks, in video order."""
-    candidates = find_candidates(sentences, known, max_unknown)
+    """Up to `target` of the candidates, as ranked by `ranker`, in video order."""
     if not candidates:
         return []
     by_id = {c.id: c for c in candidates}

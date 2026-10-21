@@ -71,36 +71,44 @@ def test_prompt_includes_learner_profile_and_target(prompt):
     assert "2" in prompt
 
 
+def test_prompt_asks_for_terse_glosses_instead_of_full_sentences(prompt):
+    # The note is shown under the sentence in the terminal; "Teaches ..." prose is noise
+    assert "歩く walk · 〜と conditional" in prompt
+    assert "one-line reason" not in prompt
+
+
 # select
+
+CANDIDATES = find_candidates(SENTENCES, KNOWN)
 
 
 def test_select_returns_ranked_picks_with_reasons():
-    picks = select(SENTENCES, KNOWN, LEARNER, ranker_returning(4))
+    picks = select(SENTENCES, CANDIDATES, LEARNER, ranker_returning(4))
     assert [(p.candidate.id, p.reason) for p in picks] == [(4, "reason 4")]
 
 
 def test_select_returns_picks_in_video_order():
-    picks = select(SENTENCES, KNOWN, LEARNER, ranker_returning(4, 1, 2))
+    picks = select(SENTENCES, CANDIDATES, LEARNER, ranker_returning(4, 1, 2))
     assert [p.candidate.id for p in picks] == [1, 2, 4]
 
 
 def test_select_ignores_ids_that_are_not_candidates():
     # 0 is fully known, 3 has too many unknowns, 99 doesn't exist
-    picks = select(SENTENCES, KNOWN, LEARNER, ranker_returning(0, 3, 99, 1))
+    picks = select(SENTENCES, CANDIDATES, LEARNER, ranker_returning(0, 3, 99, 1))
     assert [p.candidate.id for p in picks] == [1]
 
 
 def test_select_keeps_duplicate_ids_once():
-    picks = select(SENTENCES, KNOWN, LEARNER, ranker_returning(1, 1))
+    picks = select(SENTENCES, CANDIDATES, LEARNER, ranker_returning(1, 1))
     assert [p.candidate.id for p in picks] == [1]
 
 
 def test_select_keeps_the_highest_priority_picks_when_over_target():
-    picks = select(SENTENCES, KNOWN, LEARNER, ranker_returning(4, 2, 1), target=2)
+    picks = select(SENTENCES, CANDIDATES, LEARNER, ranker_returning(4, 2, 1), target=2)
     assert [p.candidate.id for p in picks] == [2, 4]
 
 
 def test_select_without_candidates_skips_the_ranker():
     ranker = ranker_returning()
-    assert select([SENTENCES[0]], KNOWN, LEARNER, ranker) == []
+    assert select([SENTENCES[0]], find_candidates([SENTENCES[0]], KNOWN), LEARNER, ranker) == []
     assert ranker.calls == []

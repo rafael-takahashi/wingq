@@ -11,6 +11,10 @@ from wingq.select import Pick
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 
+HIGHLIGHT = "\x1b[1;33m"  # bold yellow
+DIM = "\x1b[2m"
+RESET = "\x1b[0m"
+
 # Editable install: src/wingq/cli.py -> repo root, where .env and data/ live
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
@@ -45,14 +49,21 @@ def resolve_level(flag: str | None, known_words: int) -> str:
     return flag or f"knows {known_words:,} Japanese words"
 
 
-def format_picks(picks: list[Pick], total: int) -> str:
-    lines = [f"{total} sentences -> {len(picks)} picks"]
+def format_picks(picks: list[Pick], color: bool = False) -> str:
+    """Each pick as its timestamped sentence with a note underneath; ANSI colors if `color`."""
+    from wingq.score import mark_unknown
+
+    def paint(text: str, code: str) -> str:
+        return f"{code}{text}{RESET}" if color else text
+
+    blocks = []
     for p in picks:
         s = p.candidate.sentence
         m, sec = divmod(int(s.start), 60)
         who = f"{s.speaker}：" if s.speaker else ""
-        lines += ["", f"{m:02}:{sec:02}  {who}{s.text}", f"       new: {'、'.join(p.candidate.unknown)} | {p.reason}"]
-    return "\n".join(lines)
+        text = "".join(paint(seg, HIGHLIGHT) if new else seg for seg, new in mark_unknown(s.text, p.candidate.unknown))
+        blocks.append(f"{paint(f'{m:02}:{sec:02}', DIM)}  {who}{text}\n       {paint(p.reason, DIM)}")
+    return "\n\n".join(blocks)
 
 
 def lesson_title(video_title: str) -> str:
@@ -103,7 +114,7 @@ def _models(args, env):
 def _lesson(args, env):
     from wingq.captions import fetch_transcript, video_title
     from wingq.gemini import GeminiRanker
-    from wingq.select import Learner, select
+    from wingq.select import Learner, find_candidates, select
     from wingq.sentences import split_sentences
     from wingq.vocab import build_known_lemmas
 
@@ -115,14 +126,28 @@ def _lesson(args, env):
         )
     except FileNotFoundError:
         sys.exit("no vocabulary yet: run `wingq vocab` first")
-    transcript = fetch_transcript(args.url)
-    title = lesson_title(video_title(transcript.video_id, _get_json))
-    sentences = split_sentences(transcript.captions)
+    with _step("Fetching captions") as step:
+        transcript = fetch_transcript(args.url)
+        title = lesson_title(video_title(transcript.video_id, _get_json))
+        sentences = split_sentences(transcript.captions)
+        candidates = find_candidates(sentences, known)
+        step.done(f"{len(sentences)} sentences, {len(candidates)} candidates")
     learner = Learner(resolve_level(args.level, len(known)), args.notes)
-    picks = select(sentences, known, learner, GeminiRanker(_gemini_client(env), model), target=args.target)
-    print(format_picks(picks, len(sentences)))
+    with _step(f"Ranking with {model}") as step:
+        picks = select(sentences, candidates, learner, GeminiRanker(_gemini_client(env), model), target=args.target)
+        step.done(f"{len(picks)} picks")
+    print()
+    print(format_picks(picks, color=sys.stdout.isatty()))
     if picks and not args.no_export:
         _export(title, lesson_text(picks), env)
+
+
+def _step(label):
+    import time
+
+    from wingq.progress import Step
+
+    return Step(label, sys.stderr, time.monotonic, live=sys.stderr.isatty())
 
 
 def _get_json(url):
@@ -136,11 +161,14 @@ def _export(title, text, env):
     from wingq import lingq
 
     key = _require(env, "LINGQ_API_KEY")
-    try:
-        lesson_id = lingq.export_lesson(title, text, "ja", lingq.http_get_page(key), lingq.http_post_form(key))
-    except lingq.LingQError as e:
-        sys.exit(f"wingq: export failed, the picks above are not in LingQ: {e}")
-    print(f"\nLingQ lesson: {lingq.lesson_url('ja', lesson_id)}")
+    print(file=sys.stderr)
+    with _step("Exporting to LingQ") as step:
+        try:
+            lesson_id = lingq.export_lesson(title, text, "ja", lingq.http_get_page(key), lingq.http_post_form(key))
+        except lingq.LingQError as e:
+            sys.exit(f"wingq: export failed, the picks above are not in LingQ: {e}")
+        step.done("done")
+    print(f"LingQ lesson: {lingq.lesson_url('ja', lesson_id)}")
 
 
 def main(argv: list[str] | None = None) -> None:

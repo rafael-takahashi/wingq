@@ -1,6 +1,6 @@
 import pytest
 
-from wingq.cli import DEFAULT_MODEL, build_parser, format_picks, lesson_text, lesson_title, resolve_level, resolve_model
+from wingq.cli import DEFAULT_MODEL, HIGHLIGHT, build_parser, format_picks, lesson_text, lesson_title, resolve_level, resolve_model
 from wingq.select import Candidate, Pick
 from wingq.sentences import Sentence
 
@@ -70,20 +70,29 @@ def test_level_without_flag_describes_the_known_word_count():
 # output
 
 
-PICK = Pick(Candidate(3, Sentence("これがシャルドネです。", 125.0, "佐野さん"), ["シャルドネ"]), "names a grape")
+PICK = Pick(Candidate(3, Sentence("これがシャルドネです。", 125.0, "佐野さん"), ["シャルドネ"]), "シャルドネ Chardonnay")
+
+
+def test_output_is_just_the_picks():
+    assert format_picks([PICK]).startswith("02:05")
 
 
 def test_output_shows_timestamp_speaker_and_sentence():
-    assert "02:05  佐野さん：これがシャルドネです。" in format_picks([PICK], total=217)
+    assert "02:05  佐野さん：これがシャルドネです。" in format_picks([PICK])
 
 
-def test_output_shows_new_words_and_reason():
-    out = format_picks([PICK], total=217)
-    assert "シャルドネ" in out.splitlines()[-1] and "names a grape" in out
+def test_output_shows_the_note_indented_under_the_sentence():
+    lines = format_picks([PICK]).splitlines()
+    assert lines[-1] == "       シャルドネ Chardonnay"
 
 
-def test_output_summarizes_the_selection():
-    assert format_picks([PICK], total=217).startswith("217 sentences -> 1 picks")
+def test_plain_output_has_no_escape_codes():
+    assert "\x1b" not in format_picks([PICK])
+
+
+def test_color_output_highlights_the_new_words_in_the_sentence():
+    out = format_picks([PICK], color=True)
+    assert f"{HIGHLIGHT}シャルドネ" in out and "これが" in out
 
 
 def test_lesson_text_is_one_sentence_per_line_without_speakers_or_reasons():

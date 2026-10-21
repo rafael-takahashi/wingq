@@ -31,10 +31,14 @@ def tokenize(text: str) -> list[Token]:
     ]
 
 
+def is_content(token: Token) -> bool:
+    """Not a particle, auxiliary, punctuation or interjection."""
+    return token.pos not in _NON_CONTENT_POS
+
+
 def content_tokens(text: str) -> list[Token]:
-    """Content-word tokens in order, without particles, auxiliaries,
-    punctuation or interjections."""
-    return [t for t in tokenize(text) if t.pos not in _NON_CONTENT_POS]
+    """Content-word tokens in order."""
+    return [t for t in tokenize(text) if is_content(t)]
 
 
 def content_lemmas(text: str) -> list[str]:
