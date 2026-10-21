@@ -1,3 +1,5 @@
+import urllib.error
+
 import pytest
 from youtube_transcript_api import FetchedTranscriptSnippet, NoTranscriptFound
 
@@ -105,3 +107,11 @@ def test_video_title_comes_from_youtube_oembed():
         return {"title": "日本の果物を育てる一日", "author_name": "someone"}
 
     assert video_title(VID, get_json) == "日本の果物を育てる一日"
+
+
+def test_video_title_falls_back_to_the_video_id_when_youtube_refuses():
+    # oEmbed answers 401 for videos with embedding disabled, 404 for private ones
+    def get_json(url):
+        raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+
+    assert video_title(VID, get_json) == VID

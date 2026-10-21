@@ -68,5 +68,11 @@ def fetch_transcript(video_id: str, api=None, lang: str = "ja") -> Transcript:
 
 
 def video_title(video_id: str, get_json: Callable[[str], dict]) -> str:
-    """The video's title, from YouTube's oEmbed endpoint (no API key needed)."""
-    return get_json(f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json")["title"]
+    """The video's title, from YouTube's oEmbed endpoint (no API key needed).
+
+    Falls back to the video id when oEmbed refuses (embedding disabled, private video).
+    """
+    try:
+        return get_json(f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json")["title"]
+    except (OSError, ValueError, KeyError):  # HTTP and network errors are OSErrors
+        return video_id
