@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
 
-from youtube_transcript_api import NoTranscriptFound, YouTubeTranscriptApi
+from youtube_transcript_api import CouldNotRetrieveTranscript, NoTranscriptFound, YouTubeTranscriptApi
 
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 
@@ -24,7 +24,15 @@ class Transcript:
     is_generated: bool  # auto-generated (ASR) captions are noisier
 
 
-class CaptionsNotFound(Exception):
+class CaptionsError(Exception):
+    pass
+
+
+class CaptionsNotFound(CaptionsError):
+    pass
+
+
+class InvalidVideoUrl(CaptionsError, ValueError):
     pass
 
 
@@ -45,7 +53,7 @@ def parse_video_id(url_or_id: str) -> str:
     else:
         candidate = ""
     if not _VIDEO_ID.fullmatch(candidate):
-        raise ValueError(f"not a YouTube video URL or id: {url_or_id!r}")
+        raise InvalidVideoUrl(f"not a YouTube video URL or id: {url_or_id!r}")
     return candidate
 
 
@@ -56,14 +64,19 @@ def fetch_transcript(video_id: str, api=None, lang: str = "ja") -> Transcript:
     `video_id` may also be a URL.
     """
     video_id = parse_video_id(video_id)
-    tracks = (api or YouTubeTranscriptApi()).list(video_id)
-    for find in (tracks.find_manually_created_transcript, tracks.find_generated_transcript):
-        try:
-            track = find([lang])
-        except NoTranscriptFound:
-            continue
-        captions = [Caption(s.text, s.start, s.duration) for s in track.fetch()]
-        return Transcript(video_id, captions, track.is_generated)
+    try:
+        tracks = (api or YouTubeTranscriptApi()).list(video_id)
+        for find in (tracks.find_manually_created_transcript, tracks.find_generated_transcript):
+            try:
+                track = find([lang])
+            except NoTranscriptFound:
+                continue
+            captions = [Caption(s.text, s.start, s.duration) for s in track.fetch()]
+            return Transcript(video_id, captions, track.is_generated)
+    except CouldNotRetrieveTranscript as e:
+        # The library's message is a multi-line essay; its first sentence is enough
+        reason = e.cause.splitlines()[0].split(". ")[0].rstrip(".:")
+        raise CaptionsError(f"can't get captions for {video_id}: {reason}") from e
     raise CaptionsNotFound(f"no {lang} captions for {video_id}")
 
 

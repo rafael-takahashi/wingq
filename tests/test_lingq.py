@@ -1,6 +1,9 @@
+import urllib.error
 from urllib.parse import parse_qs
 
-from wingq.lingq import API, build_request, export_lesson, fetch_all, known_words_from, lesson_form, lesson_url, lingqs_from
+import pytest
+
+from wingq.lingq import API, LingQError, build_request, lingq_error, export_lesson, fetch_all, known_words_from, lesson_form, lesson_url, lingqs_from
 
 
 def test_request_authenticates_with_token():
@@ -95,3 +98,20 @@ def test_export_returns_the_new_lesson_id():
 
 def test_lesson_url_opens_the_reader():
     assert lesson_url("ja", 99) == "https://www.lingq.com/learn/ja/web/reader/99"
+
+
+# errors
+
+
+@pytest.mark.parametrize("code", [401, 403])
+def test_rejected_key_points_to_lingq_api_key(code):
+    error = lingq_error(urllib.error.HTTPError("https://x", code, "Forbidden", {}, None))
+    assert isinstance(error, LingQError) and "LINGQ_API_KEY" in str(error)
+
+
+def test_other_http_errors_mention_the_status():
+    assert "500" in str(lingq_error(urllib.error.HTTPError("https://x", 500, "Server Error", {}, None)))
+
+
+def test_network_errors_say_lingq_is_unreachable():
+    assert "can't reach LingQ" in str(lingq_error(urllib.error.URLError("Name or service not known")))

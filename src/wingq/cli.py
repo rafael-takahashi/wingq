@@ -102,7 +102,7 @@ def _models(args, env):
 
 def _lesson(args, env):
     from wingq.captions import fetch_transcript, video_title
-    from wingq.gemini import GeminiRanker, RankerError
+    from wingq.gemini import GeminiRanker
     from wingq.select import Learner, select
     from wingq.sentences import split_sentences
     from wingq.vocab import build_known_lemmas
@@ -119,10 +119,7 @@ def _lesson(args, env):
     title = lesson_title(video_title(transcript.video_id, _get_json))
     sentences = split_sentences(transcript.captions)
     learner = Learner(resolve_level(args.level, len(known)), args.notes)
-    try:
-        picks = select(sentences, known, learner, GeminiRanker(_gemini_client(env), model), target=args.target)
-    except RankerError as e:
-        sys.exit(str(e))
+    picks = select(sentences, known, learner, GeminiRanker(_gemini_client(env), model), target=args.target)
     print(format_picks(picks, len(sentences)))
     if picks and not args.no_export:
         _export(title, lesson_text(picks), env)
@@ -139,7 +136,10 @@ def _export(title, text, env):
     from wingq import lingq
 
     key = _require(env, "LINGQ_API_KEY")
-    lesson_id = lingq.export_lesson(title, text, "ja", lingq.http_get_page(key), lingq.http_post_form(key))
+    try:
+        lesson_id = lingq.export_lesson(title, text, "ja", lingq.http_get_page(key), lingq.http_post_form(key))
+    except lingq.LingQError as e:
+        sys.exit(f"wingq: export failed, the picks above are not in LingQ: {e}")
     print(f"\nLingQ lesson: {lingq.lesson_url('ja', lesson_id)}")
 
 
@@ -148,4 +148,11 @@ def main(argv: list[str] | None = None) -> None:
 
     args = build_parser().parse_args(argv)
     load_dotenv(ROOT / ".env")
-    {"vocab": _vocab, "models": _models, "lesson": _lesson}[args.command](args, os.environ)
+    from wingq.captions import CaptionsError
+    from wingq.gemini import RankerError
+    from wingq.lingq import LingQError
+
+    try:
+        {"vocab": _vocab, "models": _models, "lesson": _lesson}[args.command](args, os.environ)
+    except (CaptionsError, RankerError, LingQError) as e:
+        sys.exit(f"wingq: {e}")

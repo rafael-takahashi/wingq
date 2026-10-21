@@ -2,6 +2,7 @@
 
 import json
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -9,6 +10,19 @@ from collections.abc import Callable
 API = "https://www.lingq.com/api"
 # The default Python-urllib User-Agent gets a 403
 _USER_AGENT = "Mozilla/5.0 wingq"
+
+
+class LingQError(Exception):
+    pass
+
+
+def lingq_error(e: urllib.error.URLError) -> LingQError:
+    """A one-line LingQError for a failed request."""
+    if isinstance(e, urllib.error.HTTPError):
+        if e.code in (401, 403):
+            return LingQError(f"LingQ rejected the request ({e.code}): check LINGQ_API_KEY in .env")
+        return LingQError(f"LingQ answered {e.code} {e.reason} for {e.url}")
+    return LingQError(f"can't reach LingQ: {e.reason}")
 
 
 def build_request(url: str, key: str, form: dict | None = None) -> urllib.request.Request:
@@ -47,8 +61,11 @@ def lingqs_from(cards: list[dict]) -> list[dict]:
 
 def http_get_page(key: str) -> Callable[[str], dict]:
     def get_page(url: str) -> dict:
-        with urllib.request.urlopen(build_request(url, key)) as resp:
-            page = json.load(resp)
+        try:
+            with urllib.request.urlopen(build_request(url, key)) as resp:
+                page = json.load(resp)
+        except urllib.error.URLError as e:
+            raise lingq_error(e) from e
         time.sleep(0.2)  # be polite to the API
         return page
 
@@ -58,8 +75,11 @@ def http_get_page(key: str) -> Callable[[str], dict]:
 
 def http_post_form(key: str) -> Callable[[str, dict], dict]:
     def post(url: str, form: dict) -> dict:
-        with urllib.request.urlopen(build_request(url, key, form)) as resp:
-            return json.load(resp)
+        try:
+            with urllib.request.urlopen(build_request(url, key, form)) as resp:
+                return json.load(resp)
+        except urllib.error.URLError as e:
+            raise lingq_error(e) from e
 
     return post
 
