@@ -55,6 +55,11 @@ def format_picks(picks: list[Pick], total: int) -> str:
     return "\n".join(lines)
 
 
+def lesson_title(video_title: str) -> str:
+    """Suffixed so it doesn't clash with a full import of the same video."""
+    return f"{video_title} | wingq"
+
+
 def lesson_text(picks: list[Pick]) -> str:
     """The LingQ lesson body: the picked sentences, one per line."""
     return "\n".join(p.candidate.sentence.text for p in picks)
@@ -94,7 +99,7 @@ def _models(args, env):
 
 
 def _lesson(args, env):
-    from wingq.captions import fetch_transcript
+    from wingq.captions import fetch_transcript, video_title
     from wingq.gemini import GeminiRanker
     from wingq.select import Learner, select
     from wingq.sentences import split_sentences
@@ -109,12 +114,20 @@ def _lesson(args, env):
     except FileNotFoundError:
         sys.exit("no vocabulary yet: run `wingq vocab` first")
     transcript = fetch_transcript(args.url)
+    title = lesson_title(video_title(transcript.video_id, _get_json))
     sentences = split_sentences(transcript.captions)
     learner = Learner(resolve_level(args.level, len(known)), args.notes)
     picks = select(sentences, known, learner, GeminiRanker(_gemini_client(env), model), target=args.target)
     print(format_picks(picks, len(sentences)))
     if picks and not args.no_export:
-        _export(f"wingq {transcript.video_id}", lesson_text(picks), env)
+        _export(title, lesson_text(picks), env)
+
+
+def _get_json(url):
+    import urllib.request
+
+    with urllib.request.urlopen(url) as resp:
+        return json.load(resp)
 
 
 def _export(title, text, env):

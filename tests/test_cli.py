@@ -1,6 +1,6 @@
 import pytest
 
-from wingq.cli import DEFAULT_MODEL, build_parser, format_picks, lesson_text, resolve_level, resolve_model
+from wingq.cli import DEFAULT_MODEL, build_parser, format_picks, lesson_text, lesson_title, resolve_level, resolve_model
 from wingq.select import Candidate, Pick
 from wingq.sentences import Sentence
 
@@ -89,3 +89,8 @@ def test_output_summarizes_the_selection():
 def test_lesson_text_is_one_sentence_per_line_without_speakers_or_reasons():
     other = Pick(Candidate(9, Sentence("袋をお願いします。", 300.0, None), ["袋"]), "asks for a bag")
     assert lesson_text([PICK, other]) == "これがシャルドネです。\n袋をお願いします。"
+
+
+def test_lesson_title_marks_the_video_title_as_wingq():
+    # Distinct from the plain title a full import (e.g. the LingQ extension) would use
+    assert lesson_title("An Inaka Day in a Vineyard") == "An Inaka Day in a Vineyard | wingq"

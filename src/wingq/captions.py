@@ -1,6 +1,7 @@
-"""Fetch Japanese captions for a YouTube video."""
+"""Fetch Japanese captions and the title of a YouTube video."""
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
 
@@ -64,3 +65,8 @@ def fetch_transcript(video_id: str, api=None, lang: str = "ja") -> Transcript:
         captions = [Caption(s.text, s.start, s.duration) for s in track.fetch()]
         return Transcript(video_id, captions, track.is_generated)
     raise CaptionsNotFound(f"no {lang} captions for {video_id}")
+
+
+def video_title(video_id: str, get_json: Callable[[str], dict]) -> str:
+    """The video's title, from YouTube's oEmbed endpoint (no API key needed)."""
+    return get_json(f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json")["title"]

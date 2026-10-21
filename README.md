@@ -85,7 +85,8 @@ wingq models
 Fetch the video's captions, find the i+1 sentences for your vocabulary, and print the
 ones the LLM picks, in video order, with timestamps, the new words and what each
 sentence teaches. The picked sentences are then imported into LingQ as a private
-lesson in your `wingq` course (created on first use), and the lesson's link is printed.
+lesson titled `<video title> | wingq`, in your `wingq` course (created on first use),
+and the lesson's link is printed.
 
 ```bash
 wingq lesson https://www.youtube.com/watch?v=6URuecMTWxU
@@ -119,5 +120,4 @@ Code) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 
 - Sentences that continue across captions (currently split at each caption end)
 - A report to read before studying: summary, vocabulary with readings, grammar points
-- Use the video's title for the LingQ lesson (currently `wingq <video id>`)
 - LLM cleanup for auto-generated captions

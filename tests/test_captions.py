@@ -1,7 +1,7 @@
 import pytest
 from youtube_transcript_api import FetchedTranscriptSnippet, NoTranscriptFound
 
-from wingq.captions import Caption, CaptionsNotFound, fetch_transcript, parse_video_id
+from wingq.captions import Caption, CaptionsNotFound, fetch_transcript, parse_video_id, video_title
 
 VID = "dQw4w9WgXcQ"
 
@@ -97,3 +97,11 @@ def test_fetch_accepts_a_url():
     api = FakeApi(FakeTrackList(manual=MANUAL))
     fetch_transcript(f"https://youtu.be/{VID}", api=api)
     assert api.requested == VID
+
+
+def test_video_title_comes_from_youtube_oembed():
+    def get_json(url):
+        assert url == f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={VID}&format=json"
+        return {"title": "日本の果物を育てる一日", "author_name": "someone"}
+
+    assert video_title(VID, get_json) == "日本の果物を育てる一日"
