@@ -147,3 +147,17 @@ installed wingq.
 
 CI runs the tests, lint, formatting and type checks on every push. Project conventions
 for contributors (and for Claude Code) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
+
+### Releasing
+
+Bump `version` in `pyproject.toml`, commit, then tag and push the tag:
+
+```bash
+git tag -a v0.2.0 -m "wingq 0.2.0"
+git push origin v0.2.0
+```
+
+The release workflow checks that the tag matches the version, runs CI, builds the
+package and publishes a GitHub release with notes generated from the commits (marked
+as a pre-release while the version is below 1.0). Install a specific version with
+`pipx install git+https://github.com/rafael-takahashi/wingq@v0.2.0`.
