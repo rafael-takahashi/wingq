@@ -1,7 +1,7 @@
 # Caption texts are real excerpts from video 6URuecMTWxU (manual captions)
 
 from wingq.captions import Caption
-from wingq.sentences import Sentence, split_sentences
+from wingq.sentences import Sentence, segment_generated, split_sentences
 
 
 def split(text, start=0.0):
@@ -102,3 +102,38 @@ def test_sentences_get_their_caption_start_time():
 
 def test_blank_captions_are_skipped():
     assert split_sentences([Caption(" \n", 0.0, 1.0)]) == []
+
+
+# segment_generated: auto-generated (ASR) captions are chunks of speech, not sentences
+# Chunk texts are real excerpts from the generated track of 6URuecMTWxU
+
+
+def test_generated_chunks_join_until_end_punctuation():
+    chunks = [
+        Caption("今日はそのうちの1つスプリングワイン", 64.6, 4.5),
+        Caption("さんのブド畑に行きます。", 69.12, 5.7),
+    ]
+    assert segment_generated(chunks) == [Sentence("今日はそのうちの1つスプリングワインさんのブド畑に行きます。", 64.6)]
+
+
+def test_generated_chunk_with_several_sentences_is_split():
+    chunks = [Caption("まずはエプロンをつけます。そのエプロンが大事なんですか?", 150.88, 4.0)]
+    assert [s.text for s in segment_generated(chunks)] == [
+        "まずはエプロンをつけます。",
+        "そのエプロンが大事なんですか?",
+    ]
+
+
+def test_punctuation_only_chunk_closes_the_open_sentence():
+    chunks = [Caption("てぺんというのは1番高い場所のことです", 104.76, 5.2), Caption("。", 109.96, 3.0)]
+    assert segment_generated(chunks) == [Sentence("てぺんというのは1番高い場所のことです。", 104.76)]
+
+
+def test_bracketed_annotations_are_dropped():
+    chunks = [Caption("ああ、チキスでバチバチと一緒に[笑い]はい。", 180.76, 4.0)]
+    assert [s.text for s in segment_generated(chunks)] == ["ああ、チキスでバチバチと一緒にはい。"]
+
+
+def test_unfinished_last_sentence_is_kept():
+    chunks = [Caption("聞いてみてください", 200.0, 2.0)]
+    assert segment_generated(chunks) == [Sentence("聞いてみてください", 200.0)]

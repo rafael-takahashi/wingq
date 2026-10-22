@@ -1,6 +1,7 @@
-"""Split manually created captions into sentences."""
+"""Split captions into sentences: manual ones per caption, auto-generated ones across chunks."""
 
 import re
+from bisect import bisect_right
 from dataclasses import dataclass
 
 from wingq.captions import Caption
@@ -9,6 +10,9 @@ from wingq.captions import Caption
 _TURN_START = re.compile(r"^([^\s「」、。？！?!]+)「", re.MULTILINE)
 # A sentence runs up to and including its end punctuation, or to the end of the text
 _SENTENCE = re.compile(r"[^。？！?!]+[。？！?!]*|[。？！?!]+")
+_END_PUNCTUATION = "。？！?!"
+# ASR annotations such as [笑い] or [音楽]
+_ANNOTATION = re.compile(r"\[[^\]]*\]")
 
 
 @dataclass(frozen=True)
@@ -23,7 +27,7 @@ def split_sentences(captions: list[Caption]) -> list[Sentence]:
         Sentence(text, c.start, speaker)
         for c in _join_continued(captions)
         for speaker, turn in _turns(c.text)
-        for text in _split_turn(turn)
+        for text in split_text(turn)
     ]
 
 
@@ -65,6 +69,30 @@ def _real_turn_starts(text: str) -> list[re.Match]:
     return [m for m, end in zip(candidates, ends, strict=False) if text[m.end() : end].rstrip().endswith("」")]
 
 
-def _split_turn(turn: str) -> list[str]:
-    joined = re.sub(r"\s*\n\s*", "", turn).strip()
+def split_text(text: str) -> list[str]:
+    """Sentences in `text`, split after end punctuation; line breaks are joined."""
+    joined = re.sub(r"\s*\n\s*", "", text).strip()
     return [s.strip() for s in _SENTENCE.findall(joined) if s.strip()]
+
+
+def segment_generated(captions: list[Caption]) -> list[Sentence]:
+    """Sentences from auto-generated chunks, which split speech at arbitrary points.
+
+    Chunks are joined and split at end punctuation; each sentence gets the start of
+    the chunk it begins in. Annotations and stray punctuation-only chunks are dropped.
+    """
+    text = ""
+    offsets: list[int] = []  # where each kept chunk begins in `text`
+    times: list[float] = []
+    for c in captions:
+        chunk = re.sub(r"\s+", "", _ANNOTATION.sub("", c.text))
+        if not chunk.strip(_END_PUNCTUATION) and (not text or text.endswith(tuple(_END_PUNCTUATION))):
+            continue  # nothing to say, or a stray 。 after an already closed sentence
+        offsets.append(len(text))
+        times.append(c.start)
+        text += chunk
+    return [
+        Sentence(m.group(), times[bisect_right(offsets, m.start()) - 1])
+        for m in _SENTENCE.finditer(text)
+        if m.group().strip(_END_PUNCTUATION)
+    ]
