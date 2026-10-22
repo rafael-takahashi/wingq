@@ -1,6 +1,18 @@
+import io
+
 import pytest
 
-from wingq.cli import DEFAULT_MODEL, HIGHLIGHT, build_parser, format_picks, lesson_text, lesson_title, resolve_level, resolve_model
+from wingq.cli import (
+    DEFAULT_MODEL,
+    HIGHLIGHT,
+    build_parser,
+    format_picks,
+    lesson_text,
+    lesson_title,
+    main,
+    resolve_level,
+    resolve_model,
+)
 from wingq.select import Candidate, Pick
 from wingq.sentences import Sentence
 
@@ -107,3 +119,15 @@ def test_lesson_text_is_one_sentence_per_line_without_speakers_or_reasons():
 def test_lesson_title_marks_the_video_title_as_wingq():
     # Distinct from the plain title a full import (e.g. the LingQ extension) would use
     assert lesson_title("An Inaka Day in a Vineyard") == "An Inaka Day in a Vineyard | wingq"
+
+
+# setup
+
+
+def test_setup_without_a_terminal_exits_with_a_hint(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))  # e.g. piped or run by a tool
+    with pytest.raises(SystemExit) as e:
+        main(["setup"])
+    assert "interactive terminal" in str(e.value)
+    assert not (tmp_path / "wingq" / ".env").exists()

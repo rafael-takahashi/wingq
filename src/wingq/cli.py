@@ -113,6 +113,8 @@ def _setup(args, env):
             if value.strip() or has_current:
                 return value
 
+    if not sys.stdin.isatty():
+        sys.exit("wingq setup needs an interactive terminal to ask for your keys: run it in one")
     env_file = Paths.default().env_file
     run_setup(env_file, ask)
     print(f"saved to {env_file}")
