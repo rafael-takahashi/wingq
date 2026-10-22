@@ -121,8 +121,10 @@ Accepts `watch?v=`, `youtu.be`, `/shorts/` and `/embed/` URLs, or a bare video i
 
 ## Development
 
-The project is built test-first: every behavior gets a failing test before the code.
-Tests never touch the network or the LLM.
+The project is built test-first: every behavior gets a failing test before the code,
+and every bug fix gets a regression test that reproduces the bug first (unless it can
+only be reproduced end to end against live services). Tests never touch the network or
+the LLM.
 
 ```bash
 git clone https://github.com/rafael-takahashi/wingq.git

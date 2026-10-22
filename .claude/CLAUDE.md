@@ -20,6 +20,11 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
   fix it as its own step.
 - One behavior per test; test names describe the behavior
   (`test_conjugated_known_word_counts_as_its_dictionary_form`).
+- **Every bug fix comes with a regression test**: first a test that reproduces the
+  bug (the same input or error, through a fake if needed) and fails, then the fix.
+  Mark it with a `# Regression: <what went wrong>` comment. The only exception is a
+  bug that can only be reproduced end to end against live services, which the test
+  suite can't run; then verify the fix by hand and say so in the commit message.
 
 ### Tests
 - Run: `.venv/bin/pytest`
