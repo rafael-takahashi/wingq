@@ -21,10 +21,26 @@ class Sentence:
 def split_sentences(captions: list[Caption]) -> list[Sentence]:
     return [
         Sentence(text, c.start, speaker)
-        for c in captions
+        for c in _join_continued(captions)
         for speaker, turn in _turns(c.text)
         for text in _split_turn(turn)
     ]
+
+
+def _join_continued(captions: list[Caption]) -> list[Caption]:
+    """Merge a caption ending in 、 with the next one: the sentence continues there.
+
+    Joined with a line break, so wrapped-line and speaker handling apply as within
+    one caption. The merged caption keeps the first one's start.
+    """
+    joined: list[Caption] = []
+    for c in captions:
+        if joined and joined[-1].text.rstrip().endswith("、"):
+            prev = joined[-1]
+            joined[-1] = Caption(f"{prev.text.rstrip()}\n{c.text}", prev.start, c.start + c.duration - prev.start)
+        else:
+            joined.append(c)
+    return joined
 
 
 def _turns(text: str) -> list[tuple[str | None, str]]:

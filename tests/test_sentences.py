@@ -24,6 +24,17 @@ def test_each_caption_ends_a_sentence():
     ]
 
 
+def test_caption_ending_in_a_comma_continues_into_the_next():
+    captions = [Caption("歩くと４分だったのですが、", 63.0, 3.0), Caption("この日は雨が降っていました", 66.0, 3.0)]
+    assert split_sentences(captions) == [Sentence("歩くと４分だったのですが、この日は雨が降っていました", 63.0)]
+
+
+def test_turn_continued_across_captions_keeps_its_speaker():
+    captions = [Caption("私「大きくなっても、", 10.0, 2.0), Caption("房がちっちゃいんですか？」", 12.0, 2.0)]
+    sentences = split_sentences(captions)
+    assert [(s.speaker, s.text) for s in sentences] == [("私", "大きくなっても、房がちっちゃいんですか？")]
+
+
 def test_wrapped_line_is_joined():
     assert texts("日本産のぶどうを100％使って、\n日本国内で作ったワインを「日本ワイン」といいます") == [
         (None, "日本産のぶどうを100％使って、日本国内で作ったワインを「日本ワイン」といいます")
