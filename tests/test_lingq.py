@@ -3,7 +3,7 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from wingq.lingq import API, LingQError, NoRedirect, build_request, lingq_error, export_lesson, fetch_all, known_words_from, lesson_form, lesson_url, lingqs_from
+from wingq.lingq import API, LingQError, NoRedirect, build_request, lingq_error, export_lesson, fetch_all, known_words_from, lesson_form, lesson_url
 
 
 def test_request_authenticates_with_token():
@@ -37,21 +37,6 @@ def test_fetch_all_reports_progress_after_each_page():
 def test_known_words_are_unique_and_sorted():
     results = [{"pk": 1, "word": "猫"}, {"pk": 2, "word": "犬"}, {"pk": 3, "word": "猫"}]
     assert known_words_from(results) == ["犬", "猫"]
-
-
-def test_lingqs_keep_term_status_first_hint_and_fragment():
-    card = {
-        "pk": 1,
-        "term": "風",
-        "status": 3,
-        "hints": [{"text": "wind"}, {"text": "style"}],
-        "fragment": "…風が強い",
-    }
-    assert lingqs_from([card]) == [{"term": "風", "status": 3, "hint": "wind", "fragment": "…風が強い"}]
-
-
-def test_lingq_without_hints_has_no_hint():
-    assert lingqs_from([{"term": "風", "status": 0, "hints": []}])[0]["hint"] is None
 
 
 # export

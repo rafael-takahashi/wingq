@@ -41,11 +41,11 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
 
 ### Domain notes
 - LingQ API: `Authorization: Token <key>` plus a non-default User-Agent (the Python
-  default gets a 403). Known words: `GET /api/v2/{lang}/known-words/`. LingQs:
-  `GET /api/v3/{lang}/cards/`.
+  default gets a 403). Known words: `GET /api/v2/{lang}/known-words/`. LingQs (not
+  used yet): `GET /api/v3/{lang}/cards/`.
 - LingQ card status: 0 new, 1 recognized, 2 familiar, 3 learned. Status 3 counts as known.
-  The known-words endpoint already includes status-3 LingQs (verified 2026-10-21);
-  merging them anyway is harmless.
+  The known-words endpoint already includes status-3 LingQs (verified 2026-10-21), so
+  wingq only downloads known words.
 - The known-words list contains stray English words; ignore non-Japanese entries.
 
 ### LLM

@@ -12,7 +12,7 @@ the sentences worth your time: the ones with just one or two words you don't kno
 captions → sentences → score against your LingQ vocabulary → i+1 candidates → LLM picks the best → LingQ lesson
 ```
 
-- **Your vocabulary comes from LingQ.** Known words and LingQs are downloaded and
+- **Your vocabulary comes from LingQ.** Your known words are downloaded and
   normalized with [Sudachi](https://github.com/WorksApplications/sudachi.rs), so
   conjugations (行きました → 行く) and spelling variants (ひとり / １人 → 一人) count
   as the same word.
@@ -78,7 +78,7 @@ Save or change your API keys. Press Enter to keep a key that is already saved.
 
 ### `wingq vocab`
 
-Download your known words and LingQs from LingQ. Run it once before your first lesson
+Download your known words from LingQ. Run it once before your first lesson
 (`wingq setup` offers to), and again whenever your vocabulary has grown.
 
 ```bash
@@ -143,3 +143,5 @@ Code) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 - Sentences that continue across captions (currently split at each caption end)
 - A report to read before studying: summary, vocabulary with readings, grammar points
 - LLM cleanup for auto-generated captions
+- Use LingQs you're still learning (status 0–2): prefer sentences that reinforce them,
+  and treat "familiar" ones as nearly known

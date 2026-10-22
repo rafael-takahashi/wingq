@@ -1,4 +1,4 @@
-"""LingQ API: fetch known words and LingQs (cards), export lessons."""
+"""LingQ API: fetch known words, export lessons."""
 
 import json
 import time
@@ -66,18 +66,6 @@ def fetch_all(
 
 def known_words_from(results: list[dict]) -> list[str]:
     return sorted({r["word"] for r in results})
-
-
-def lingqs_from(cards: list[dict]) -> list[dict]:
-    return [
-        {
-            "term": c["term"],
-            "status": c["status"],
-            "hint": c["hints"][0]["text"] if c.get("hints") else None,
-            "fragment": c.get("fragment"),
-        }
-        for c in cards
-    ]
 
 
 def http_get_page(key: str) -> Callable[[str], dict]:

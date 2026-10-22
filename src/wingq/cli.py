@@ -28,7 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     commands.add_parser("setup", help="save your LingQ and Gemini API keys")
 
-    vocab = commands.add_parser("vocab", help="download your known words and LingQs from LingQ")
+    vocab = commands.add_parser("vocab", help="download your known words from LingQ")
     vocab.add_argument("--lang", default="ja")
 
     commands.add_parser("models", help="list Gemini models available to your key")
@@ -97,13 +97,7 @@ def _vocab(args, env):
             lingq.fetch_all(f"{lingq.API}/v2/{args.lang}/known-words/?page_size=200", get_page, _page_progress(step))
         )
         step.done(f"{len(known):,} words")
-    with _step("Downloading LingQs") as step:
-        cards = lingq.lingqs_from(
-            lingq.fetch_all(f"{lingq.API}/v3/{args.lang}/cards/?page_size=200", get_page, _page_progress(step))
-        )
-        step.done(f"{len(cards):,} LingQs")
     (data / "known_words.json").write_text(json.dumps(known, ensure_ascii=False, indent=1))
-    (data / "lingqs.json").write_text(json.dumps(cards, ensure_ascii=False, indent=1))
     print(f"saved to {data}")
 
 
@@ -154,10 +148,7 @@ def _lesson(args, env):
     model = resolve_model(args.model, env)
     data = Paths.default().data
     try:
-        known = build_known_lemmas(
-            json.loads((data / "known_words.json").read_text()),
-            json.loads((data / "lingqs.json").read_text()),
-        )
+        known = build_known_lemmas(json.loads((data / "known_words.json").read_text()))
     except FileNotFoundError:
         sys.exit("no vocabulary yet: run `wingq vocab` first")
     with _step("Fetching captions") as step:
