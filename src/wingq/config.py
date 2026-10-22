@@ -17,7 +17,7 @@ class Paths:
     data: Path  # vocabulary downloaded by `wingq vocab`
 
     @classmethod
-    def default(cls) -> "Paths":
+    def default(cls) -> Paths:
         """Per-user dirs (~/.config/wingq, ~/.local/share/wingq on Linux)."""
         return cls(
             env_file=Path(platformdirs.user_config_dir("wingq")) / ".env",

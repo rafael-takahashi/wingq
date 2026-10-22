@@ -2,7 +2,6 @@ import stat
 
 from wingq.config import Paths, run_setup
 
-
 # paths
 
 

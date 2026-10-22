@@ -45,7 +45,8 @@ def _real_turn_starts(text: str) -> list[re.Match]:
     `ワインを「日本ワイン」といいます` is not mistaken for speaker `ワインを`."""
     candidates = list(_TURN_START.finditer(text))
     ends = [m.start() for m in candidates[1:]] + [len(text)]
-    return [m for m, end in zip(candidates, ends) if text[m.end() : end].rstrip().endswith("」")]
+    # Not strict: with no candidates, `ends` still holds len(text) and is dropped
+    return [m for m, end in zip(candidates, ends, strict=False) if text[m.end() : end].rstrip().endswith("」")]
 
 
 def _split_turn(turn: str) -> list[str]:

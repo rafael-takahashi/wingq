@@ -3,7 +3,18 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from wingq.lingq import API, LingQError, NoRedirect, build_request, lingq_error, export_lesson, fetch_all, known_words_from, lesson_form, lesson_url
+from wingq.lingq import (
+    API,
+    LingQError,
+    NoRedirect,
+    build_request,
+    export_lesson,
+    fetch_all,
+    known_words_from,
+    lesson_form,
+    lesson_url,
+    lingq_error,
+)
 
 
 def test_request_authenticates_with_token():
@@ -119,5 +130,6 @@ def test_lingq_requests_refuse_redirects_so_the_key_stays_with_lingq():
 
 
 def test_redirect_error_says_the_request_was_not_followed():
-    error = lingq_error(urllib.error.HTTPError("https://x", 302, "Found", {"Location": "http://elsewhere.example/"}, None))
+    redirect = urllib.error.HTTPError("https://x", 302, "Found", {"Location": "http://elsewhere.example/"}, None)
+    error = lingq_error(redirect)
     assert "redirect" in str(error) and "elsewhere.example" in str(error)

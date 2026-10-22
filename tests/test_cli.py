@@ -86,7 +86,8 @@ def test_level_without_flag_describes_the_known_word_count():
 # output
 
 
-PICK = Pick(Candidate(3, Sentence("これがシャルドネです。", 125.0, "佐野さん"), ["シャルドネ"]), "シャルドネ Chardonnay")
+SENTENCE = Sentence("これがシャルドネです。", 125.0, "佐野さん")
+PICK = Pick(Candidate(3, SENTENCE, ["シャルドネ"]), "シャルドネ Chardonnay")
 
 
 def test_output_is_just_the_picks():

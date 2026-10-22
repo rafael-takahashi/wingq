@@ -23,7 +23,7 @@ class Step:
         self._ticker: threading.Thread | None = None
         self._lock = threading.Lock()  # the ticker thread and update() both write
 
-    def __enter__(self) -> "Step":
+    def __enter__(self) -> Step:
         self.start = self.clock()
         self._write(f"{self.label}… ")
         if self.live:

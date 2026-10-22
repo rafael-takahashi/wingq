@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from google.genai import errors
 
-from wingq.gemini import GeminiRanker, Ranking, RankerError, http_options
+from wingq.gemini import GeminiRanker, RankerError, Ranking, http_options
 from wingq.select import RankedPick
 
 
