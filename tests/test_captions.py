@@ -1,6 +1,7 @@
 import urllib.error
 
 import pytest
+import requests
 from youtube_transcript_api import FetchedTranscriptSnippet, NoTranscriptFound
 from youtube_transcript_api._errors import RequestBlocked, VideoUnavailable
 
@@ -117,6 +118,13 @@ def test_youtube_errors_become_one_line_captions_errors(error, says):
     with pytest.raises(CaptionsError) as e:
         fetch_transcript(VID, api=FailingApi(error))
     assert says in str(e.value) and VID in str(e.value) and "\n" not in str(e.value)
+
+
+def test_unreachable_youtube_is_a_one_line_captions_error():
+    # Regression: offline, the library raised requests' ConnectionError as a traceback
+    with pytest.raises(CaptionsError) as e:
+        fetch_transcript(VID, api=FailingApi(lambda _: requests.ConnectionError("Name or service not known")))
+    assert "can't reach YouTube" in str(e.value)
 
 
 def test_fetch_accepts_a_url():

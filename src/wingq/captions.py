@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
 
+import requests
 from youtube_transcript_api import CouldNotRetrieveTranscript, NoTranscriptFound, YouTubeTranscriptApi
 
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
@@ -77,6 +78,8 @@ def fetch_transcript(video_id: str, api=None, lang: str = "ja") -> Transcript:
         # The library's message is a multi-line essay; its first sentence is enough
         reason = e.cause.splitlines()[0].split(". ")[0].rstrip(".:")
         raise CaptionsError(f"can't get captions for {video_id}: {reason}") from e
+    except requests.RequestException as e:  # offline, DNS, proxy: not wrapped by the library
+        raise CaptionsError(f"can't reach YouTube: {type(e).__name__}") from e
     raise CaptionsNotFound(f"no {lang} captions for {video_id}")
 
 
