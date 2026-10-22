@@ -7,7 +7,7 @@ import sys
 from collections.abc import Mapping
 
 from wingq.config import Paths, run_setup
-from wingq.select import Pick
+from wingq.select import Candidate
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 
@@ -53,8 +53,8 @@ def resolve_level(flag: str | None, known_words: int) -> str:
     return flag or f"knows {known_words:,} Japanese words"
 
 
-def format_picks(picks: list[Pick], color: bool = False) -> str:
-    """Each pick as its timestamped sentence with a note underneath; ANSI colors if `color`."""
+def format_picks(picks: list[Candidate], color: bool = False) -> str:
+    """Each pick as its timestamped sentence; ANSI colors if `color`."""
     from wingq.score import mark_unknown
 
     def paint(text: str, code: str) -> str:
@@ -62,11 +62,11 @@ def format_picks(picks: list[Pick], color: bool = False) -> str:
 
     blocks = []
     for p in picks:
-        s = p.candidate.sentence
+        s = p.sentence
         m, sec = divmod(int(s.start), 60)
         who = f"{s.speaker}：" if s.speaker else ""
-        text = "".join(paint(seg, HIGHLIGHT) if new else seg for seg, new in mark_unknown(s.text, p.candidate.unknown))
-        blocks.append(f"{paint(f'{m:02}:{sec:02}', DIM)}  {who}{text}\n       {paint(p.reason, DIM)}")
+        text = "".join(paint(seg, HIGHLIGHT) if new else seg for seg, new in mark_unknown(s.text, p.unknown))
+        blocks.append(f"{paint(f'{m:02}:{sec:02}', DIM)}  {who}{text}")
     return "\n\n".join(blocks)
 
 
@@ -75,9 +75,9 @@ def lesson_title(video_title: str) -> str:
     return f"{video_title} | wingq"
 
 
-def lesson_text(picks: list[Pick]) -> str:
+def lesson_text(picks: list[Candidate]) -> str:
     """The LingQ lesson body: the picked sentences, one per line."""
-    return "\n".join(p.candidate.sentence.text for p in picks)
+    return "\n".join(p.sentence.text for p in picks)
 
 
 def _require(env: Mapping[str, str], name: str) -> str:

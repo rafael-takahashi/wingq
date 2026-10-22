@@ -13,7 +13,7 @@ from wingq.cli import (
     resolve_level,
     resolve_model,
 )
-from wingq.select import Candidate, Pick
+from wingq.select import Candidate
 from wingq.sentences import Sentence
 
 
@@ -87,7 +87,8 @@ def test_level_without_flag_describes_the_known_word_count():
 
 
 SENTENCE = Sentence("これがシャルドネです。", 125.0, "佐野さん")
-PICK = Pick(Candidate(3, SENTENCE, ["シャルドネ"]), "シャルドネ Chardonnay")
+PICK = Candidate(3, SENTENCE, ["シャルドネ"])
+OTHER = Candidate(9, Sentence("袋をお願いします。", 300.0, None), ["袋"])
 
 
 def test_output_is_just_the_picks():
@@ -98,9 +99,8 @@ def test_output_shows_timestamp_speaker_and_sentence():
     assert "02:05  佐野さん：これがシャルドネです。" in format_picks([PICK])
 
 
-def test_output_shows_the_note_indented_under_the_sentence():
-    lines = format_picks([PICK]).splitlines()
-    assert lines[-1] == "       シャルドネ Chardonnay"
+def test_output_is_one_line_per_pick_without_notes():
+    assert format_picks([PICK, OTHER]) == "02:05  佐野さん：これがシャルドネです。\n\n05:00  袋をお願いします。"
 
 
 def test_plain_output_has_no_escape_codes():
@@ -112,9 +112,8 @@ def test_color_output_highlights_the_new_words_in_the_sentence():
     assert f"{HIGHLIGHT}シャルドネ" in out and "これが" in out
 
 
-def test_lesson_text_is_one_sentence_per_line_without_speakers_or_reasons():
-    other = Pick(Candidate(9, Sentence("袋をお願いします。", 300.0, None), ["袋"]), "asks for a bag")
-    assert lesson_text([PICK, other]) == "これがシャルドネです。\n袋をお願いします。"
+def test_lesson_text_is_one_sentence_per_line_without_speakers():
+    assert lesson_text([PICK, OTHER]) == "これがシャルドネです。\n袋をお願いします。"
 
 
 def test_lesson_title_marks_the_video_title_as_wingq():

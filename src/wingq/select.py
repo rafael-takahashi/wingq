@@ -19,25 +19,13 @@ class Candidate:
 
 
 @dataclass(frozen=True)
-class RankedPick:
-    id: int
-    reason: str
-
-
-@dataclass(frozen=True)
-class Pick:
-    candidate: Candidate
-    reason: str
-
-
-@dataclass(frozen=True)
 class Learner:
     level: str  # e.g. "knows 1,850 Japanese words" or "Beginner 1"
     notes: str = ""  # free-form: interests, goals, known weak spots
 
 
-# Takes the prompt, returns picks in priority order (most useful first)
-Ranker = Callable[[str], list[RankedPick]]
+# Takes the prompt, returns candidate ids in priority order (most useful first)
+Ranker = Callable[[str], list[int]]
 
 
 def find_candidates(sentences: list[Sentence], known: set[str], max_unknown: int = 2) -> list[Candidate]:
@@ -70,13 +58,7 @@ learner could reuse, and make sense on their own. Skip candidates whose unknown 
 is a proper noun, a one-off technical term, or a mis-tokenized fragment, and skip
 filler or greetings with little to learn.
 
-Return the candidate ids in priority order, most useful first, each with a terse
-English note of what the sentence teaches: each unknown word with a short gloss, then
-the grammar point worth noticing if there is one, separated by " · ". No full
-sentences, no "Teaches", at most about 10 words. For example:
-  歩く walk · 〜と conditional
-  冊 counter for books
-  閉まる close (intransitive) · 〜たかったのですが unfulfilled wish
+Return only the candidate ids, in priority order, most useful first.
 
 ## Transcript
 {transcript}
@@ -96,15 +78,15 @@ def select(
     learner: Learner,
     ranker: Ranker,
     target: int = 30,
-) -> list[Pick]:
+) -> list[Candidate]:
     """Up to `target` of the candidates, as ranked by `ranker`, in video order."""
     if not candidates:
         return []
     by_id = {c.id: c for c in candidates}
-    reasons: dict[int, str] = {}
-    for r in ranker(build_prompt(sentences, candidates, learner, target)):
-        if r.id in by_id and r.id not in reasons:
-            reasons[r.id] = r.reason
-        if len(reasons) == target:
+    picked: set[int] = set()
+    for i in ranker(build_prompt(sentences, candidates, learner, target)):
+        if i in by_id:
+            picked.add(i)
+        if len(picked) == target:
             break
-    return [Pick(by_id[i], reasons[i]) for i in sorted(reasons)]
+    return [by_id[i] for i in sorted(picked)]

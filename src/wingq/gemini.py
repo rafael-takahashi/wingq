@@ -3,16 +3,9 @@
 from google.genai import errors, types
 from pydantic import BaseModel
 
-from wingq.select import RankedPick
-
-
-class _Pick(BaseModel):
-    id: int
-    reason: str
-
 
 class Ranking(BaseModel):
-    picks: list[_Pick]
+    ids: list[int]  # candidate ids, most useful first
 
 
 class RankerError(Exception):
@@ -31,7 +24,7 @@ class GeminiRanker:
         self.client = client
         self.model = model
 
-    def __call__(self, prompt: str) -> list[RankedPick]:
+    def __call__(self, prompt: str) -> list[int]:
         try:
             response = self.client.models.generate_content(
                 model=self.model,
@@ -45,4 +38,4 @@ class GeminiRanker:
             raise RankerError(f"{self.model} failed: {e}. Try again later or pass --model (see `wingq models`)") from e
         if not isinstance(response.parsed, Ranking):
             raise RankerError(f"unparseable ranking from {self.model}: {response.text!r:.200}")
-        return [RankedPick(p.id, p.reason) for p in response.parsed.picks]
+        return response.parsed.ids

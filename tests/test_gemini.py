@@ -4,7 +4,6 @@ import pytest
 from google.genai import errors
 
 from wingq.gemini import GeminiRanker, RankerError, Ranking, http_options
-from wingq.select import RankedPick
 
 
 class FakeModels:
@@ -21,12 +20,12 @@ def fake_client(parsed):
     return SimpleNamespace(models=FakeModels(parsed))
 
 
-RANKING = Ranking.model_validate({"picks": [{"id": 4, "reason": "teaches 着く"}, {"id": 1, "reason": "大事"}]})
+RANKING = Ranking(ids=[4, 1])
 
 
-def test_returns_picks_in_the_models_order():
+def test_returns_ids_in_the_models_order():
     ranker = GeminiRanker(fake_client(RANKING), model="some-model")
-    assert ranker("prompt") == [RankedPick(4, "teaches 着く"), RankedPick(1, "大事")]
+    assert ranker("prompt") == [4, 1]
 
 
 def test_sends_the_prompt_to_the_configured_model():
