@@ -42,37 +42,44 @@ LingQ lesson: https://www.lingq.com/learn/ja/web/reader/...
 In a terminal the new words are highlighted in each sentence, and the step being
 worked on shows a running timer.
 
-## Setup
+## Install
 
-Requires Python 3.14.
+Requires Python 3.14 and [pipx](https://pipx.pypa.io).
 
 ```bash
-git clone https://github.com/rafael-takahashi/wingq.git
-cd wingq
-python3 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
-cp .env.example .env
+pipx install git+https://github.com/rafael-takahashi/wingq
+wingq setup
 ```
 
-Fill in `.env`:
+`wingq setup` asks for your two API keys and offers to download your vocabulary:
 
-| Variable | What it is |
+| Key | Where to get it |
 |---|---|
-| `LINGQ_API_KEY` | Your LingQ API key, from https://www.lingq.com/accounts/apikey/ |
-| `GEMINI_API_KEY` | A Gemini API key (free tier works), from https://aistudio.google.com/apikey |
-| `GEMINI_MODEL` | Optional. Overrides the default model (`gemini-3.8-flash`). Pick one from `wingq models` |
+| `LINGQ_API_KEY` | https://www.lingq.com/accounts/apikey/ |
+| `GEMINI_API_KEY` | https://aistudio.google.com/apikey (free tier works) |
 
-To use `wingq` from any directory without activating the venv, install it with
-[pipx](https://pipx.pypa.io) instead: `pipx install -e .`
+Update to the latest version with `pipx upgrade wingq`.
+
+### Where wingq keeps things
+
+- Keys and settings: `~/.config/wingq/.env` (readable only by you). Run `wingq setup`
+  again to change a key. Optional: add `GEMINI_MODEL=<name>` to override the default
+  model (`gemini-3.8-flash`).
+- Vocabulary: `~/.local/share/wingq/`, refreshed by `wingq vocab`.
+- Environment variables with the same names override the file.
+
+(Paths are for Linux; macOS and Windows use their usual per-user folders.)
 
 ## Usage
 
-Activate the venv first (`source .venv/bin/activate`), or use a pipx install.
+### `wingq setup`
+
+Save or change your API keys. Press Enter to keep a key that is already saved.
 
 ### `wingq vocab`
 
-Download your known words and LingQs from LingQ into `data/`. Run it once before your
-first lesson, and again whenever your vocabulary has grown.
+Download your known words and LingQs from LingQ. Run it once before your first lesson
+(`wingq setup` offers to), and again whenever your vocabulary has grown.
 
 ```bash
 wingq vocab              # Japanese
@@ -118,8 +125,15 @@ The project is built test-first: every behavior gets a failing test before the c
 Tests never touch the network or the LLM.
 
 ```bash
+git clone https://github.com/rafael-takahashi/wingq.git
+cd wingq
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest
 ```
+
+`.venv/bin/wingq` runs your working copy; it uses the same keys and vocabulary as an
+installed wingq.
 
 CI runs the suite on every push. Project conventions for contributors (and for Claude
 Code) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).

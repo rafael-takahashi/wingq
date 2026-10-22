@@ -5,8 +5,8 @@ import json
 import os
 import sys
 from collections.abc import Mapping
-from pathlib import Path
 
+from wingq.config import Paths, run_setup
 from wingq.select import Pick
 
 DEFAULT_MODEL = "gemini-3.8-flash"
@@ -15,16 +15,20 @@ HIGHLIGHT = "\x1b[1;33m"  # bold yellow
 DIM = "\x1b[2m"
 RESET = "\x1b[0m"
 
-# Editable install: src/wingq/cli.py -> repo root, where .env and data/ live
-ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data"
+# Shown by `wingq setup`
+KEY_HELP = {
+    "LINGQ_API_KEY": "LingQ API key (https://www.lingq.com/accounts/apikey/)",
+    "GEMINI_API_KEY": "Gemini API key (https://aistudio.google.com/apikey)",
+}
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="wingq", description="Curated LingQ lessons from Japanese YouTube videos.")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    vocab = commands.add_parser("vocab", help="download known words and LingQs into data/")
+    commands.add_parser("setup", help="save your LingQ and Gemini API keys")
+
+    vocab = commands.add_parser("vocab", help="download your known words and LingQs from LingQ")
     vocab.add_argument("--lang", default="ja")
 
     commands.add_parser("models", help="list Gemini models available to your key")
@@ -78,7 +82,7 @@ def lesson_text(picks: list[Pick]) -> str:
 
 def _require(env: Mapping[str, str], name: str) -> str:
     if not env.get(name):
-        sys.exit(f"{name} is not set: add it to {ROOT / '.env'} (see .env.example)")
+        sys.exit(f"{name} is not set: run `wingq setup`")
     return env[name]
 
 
@@ -86,14 +90,35 @@ def _vocab(args, env):
     from wingq import lingq
 
     get_page = lingq.http_get_page(_require(env, "LINGQ_API_KEY"))
-    DATA.mkdir(exist_ok=True)
+    data = Paths.default().data
+    data.mkdir(parents=True, exist_ok=True)
     known = lingq.known_words_from(
         lingq.fetch_all(f"{lingq.API}/v2/{args.lang}/known-words/?page_size=200", get_page)
     )
     cards = lingq.lingqs_from(lingq.fetch_all(f"{lingq.API}/v3/{args.lang}/cards/?page_size=200", get_page))
-    (DATA / "known_words.json").write_text(json.dumps(known, ensure_ascii=False, indent=1))
-    (DATA / "lingqs.json").write_text(json.dumps(cards, ensure_ascii=False, indent=1))
-    print(f"saved {len(known)} known words, {len(cards)} lingqs to {DATA}")
+    (data / "known_words.json").write_text(json.dumps(known, ensure_ascii=False, indent=1))
+    (data / "lingqs.json").write_text(json.dumps(cards, ensure_ascii=False, indent=1))
+    print(f"saved {len(known)} known words, {len(cards)} lingqs to {data}")
+
+
+def _setup(args, env):
+    import getpass
+
+    from dotenv import load_dotenv
+
+    def ask(key, has_current):
+        hint = " [Enter keeps the saved one]" if has_current else ""
+        while True:
+            value = getpass.getpass(f"{KEY_HELP[key]}{hint}: ")  # not echoed
+            if value.strip() or has_current:
+                return value
+
+    env_file = Paths.default().env_file
+    run_setup(env_file, ask)
+    print(f"saved to {env_file}")
+    if input("Download your LingQ vocabulary now? [Y/n] ").strip().lower() in ("", "y", "yes"):
+        load_dotenv(env_file, override=True)
+        _vocab(argparse.Namespace(lang="ja"), os.environ)
 
 
 def _gemini_client(env):
@@ -119,10 +144,11 @@ def _lesson(args, env):
     from wingq.vocab import build_known_lemmas
 
     model = resolve_model(args.model, env)
+    data = Paths.default().data
     try:
         known = build_known_lemmas(
-            json.loads((DATA / "known_words.json").read_text()),
-            json.loads((DATA / "lingqs.json").read_text()),
+            json.loads((data / "known_words.json").read_text()),
+            json.loads((data / "lingqs.json").read_text()),
         )
     except FileNotFoundError:
         sys.exit("no vocabulary yet: run `wingq vocab` first")
@@ -175,12 +201,12 @@ def main(argv: list[str] | None = None) -> None:
     from dotenv import load_dotenv
 
     args = build_parser().parse_args(argv)
-    load_dotenv(ROOT / ".env")
+    load_dotenv(Paths.default().env_file)
     from wingq.captions import CaptionsError
     from wingq.gemini import RankerError
     from wingq.lingq import LingQError
 
     try:
-        {"vocab": _vocab, "models": _models, "lesson": _lesson}[args.command](args, os.environ)
+        {"setup": _setup, "vocab": _vocab, "models": _models, "lesson": _lesson}[args.command](args, os.environ)
     except (CaptionsError, RankerError, LingQError) as e:
         sys.exit(f"wingq: {e}")

@@ -40,6 +40,10 @@ def test_vocab_defaults_to_japanese():
     assert parse("vocab").lang == "ja"
 
 
+def test_setup_takes_no_arguments():
+    assert parse("setup").command == "setup"
+
+
 def test_models_takes_no_arguments():
     assert parse("models").command == "models"
 

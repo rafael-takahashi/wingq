@@ -25,8 +25,8 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
 - Run: `.venv/bin/pytest`
 - Tests never hit the network or the LLM. Use fixtures/fakes for LingQ, YouTube and
   LLM calls. Sudachi is deterministic and local, so tests may use it directly.
-- Never depend on `data/` (the user's real vocabulary) in tests. Build small inline
-  fixtures instead.
+- Never depend on the user's real vocabulary (`~/.local/share/wingq/`) in tests. Build
+  small inline fixtures instead.
 
 ### Code
 - Python 3.14, code in `src/wingq/`, tests in `tests/`. The `wingq` CLI (`cli.py`) is the
@@ -55,16 +55,20 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
 - Provider is Gemini (free tier), not Claude: the user's Claude Pro plan has no API access.
 
 ### Secrets and data
-- **Never read `.env`**: no Read tool, `cat`, `grep`, `head`, `source` or any other
-  command that prints or inspects it, not even to check whether a key is set. Scripts
+- **Never read `.env` files** (the user's keys are in `~/.config/wingq/.env`): no Read
+  tool, `cat`, `grep`, `head`, `source` or any other command that prints or inspects
+  one, not even to check whether a key is set (or a throwaway one in tests). Scripts
   may load it at runtime. If a key seems missing, ask the user to check. Enforced by
   deny rules in `.claude/settings.json`; never loosen them.
 - `.env.example` lists every variable the code needs, with empty values. When adding
-  a new env var, add it there in the same commit. Setup: `cp .env.example .env`.
-- `LINGQ_API_KEY` and `GEMINI_API_KEY` live in `.env`, plus an optional `GEMINI_MODEL`
-  override. `.env`, `data/` and `.venv/` are gitignored.
-- Commands: `wingq vocab` (refresh `data/` from LingQ), `wingq models`, `wingq lesson <url>`.
-  Install: `pip install -e ".[dev]"` in `.venv`, or `pipx install -e .` for a global command.
+  a new env var, add it there in the same commit.
+- `LINGQ_API_KEY` and `GEMINI_API_KEY` live in `~/.config/wingq/.env` (written by
+  `wingq setup`, mode 600), plus an optional `GEMINI_MODEL` override. Vocabulary lives in
+  `~/.local/share/wingq/`. Paths come from `config.Paths` (platformdirs).
+- Commands: `wingq setup` (save keys), `wingq vocab` (refresh vocabulary from LingQ),
+  `wingq models`, `wingq lesson <url>`.
+  Users install with `pipx install git+https://github.com/rafael-takahashi/wingq`; for
+  development, `pip install -e ".[dev]"` in `.venv`.
 
 ### Git
 - Only commit when the user asks. Keep commits small: one red→green→refactor
