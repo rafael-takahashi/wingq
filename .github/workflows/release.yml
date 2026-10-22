@@ -1,7 +1,8 @@
 name: release
 
 # Push a version tag (git tag v0.2.0 && git push origin v0.2.0) to publish a
-# GitHub release with generated notes and the built package attached.
+# GitHub release with notes from the commits (.github/release-notes.sh) and the
+# built package attached.
 on:
   push:
     tags: ["v*"]
@@ -16,9 +17,11 @@ jobs:
     permissions:
       contents: write # create the release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # history and tags, for the release notes
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
 
@@ -42,5 +45,6 @@ jobs:
         run: |
           # Below 1.0 the API may still change: mark it as a pre-release
           prerelease=$([[ "$VERSION" == 0.* ]] && echo --prerelease || true)
+          .github/release-notes.sh "$GITHUB_REF_NAME" > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "wingq $VERSION" --generate-notes $prerelease
+            --title "wingq $VERSION" --notes-file notes.md $prerelease
