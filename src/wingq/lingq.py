@@ -40,9 +40,7 @@ def lingq_error(e: urllib.error.URLError) -> LingQError:
 def build_request(url: str, key: str, form: dict | None = None) -> urllib.request.Request:
     """GET, or a form-encoded POST when `form` is given."""
     data = urllib.parse.urlencode(form).encode() if form is not None else None
-    return urllib.request.Request(
-        url, data=data, headers={"Authorization": f"Token {key}", "User-Agent": _USER_AGENT}
-    )
+    return urllib.request.Request(url, data=data, headers={"Authorization": f"Token {key}", "User-Agent": _USER_AGENT})
 
 
 def fetch_all(
@@ -79,7 +77,6 @@ def http_get_page(key: str) -> Callable[[str], dict]:
         return page
 
     return get_page
-
 
 
 def http_post_form(key: str) -> Callable[[str, dict], dict]:

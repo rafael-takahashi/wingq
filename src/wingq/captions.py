@@ -89,6 +89,7 @@ def video_title(video_id: str, get_json: Callable[[str], dict]) -> str:
     Falls back to the video id when oEmbed refuses (embedding disabled, private video).
     """
     try:
-        return get_json(f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json")["title"]
-    except (OSError, ValueError, KeyError):  # HTTP and network errors are OSErrors
+        url = f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json"
+        return get_json(url)["title"]
+    except OSError, ValueError, KeyError:  # HTTP and network errors are OSErrors
         return video_id

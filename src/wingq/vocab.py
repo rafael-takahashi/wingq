@@ -14,9 +14,4 @@ def build_known_lemmas(known_words: Iterable[str]) -> set[str]:
 
     LingQ's known words already include learned (status 3) LingQs.
     """
-    return {
-        token.norm
-        for term in known_words
-        if _JAPANESE.search(term)
-        for token in content_tokens(term)
-    }
+    return {token.norm for term in known_words if _JAPANESE.search(term) for token in content_tokens(term)}
