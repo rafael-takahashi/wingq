@@ -45,12 +45,21 @@ def build_request(url: str, key: str, form: dict | None = None) -> urllib.reques
     )
 
 
-def fetch_all(url: str, get_page: Callable[[str], dict]) -> list:
-    """Results from every page, following `next` links."""
+def fetch_all(
+    url: str,
+    get_page: Callable[[str], dict],
+    on_page: Callable[[int, int], None] | None = None,
+) -> list:
+    """Results from every page, following `next` links.
+
+    `on_page(fetched, total)` is called after each page, for progress display.
+    """
     results = []
     while url:
         page = get_page(url)
         results.extend(page["results"])
+        if on_page:
+            on_page(len(results), page.get("count", len(results)))
         url = page["next"]
     return results
 

@@ -42,3 +42,21 @@ def test_tick_rewrites_the_line_with_elapsed_seconds():
         step.tick()
         assert out.getvalue().endswith("\rRanking… 7s")
         step.done("30 picks")
+
+
+def test_update_shows_progress_and_elapsed_on_a_live_line():
+    out, clock = io.StringIO(), FakeClock()
+    with Step("Downloading LingQs", out, clock, live=True) as step:
+        clock.now = 4.0
+        step.update("1,200/3,937")
+        assert out.getvalue().endswith("\rDownloading LingQs… 1,200/3,937 (4s)")
+        step.done("3,937 LingQs")
+
+
+def test_update_writes_nothing_when_not_live():
+    # Piped output gets only the final line, not every page
+    out = io.StringIO()
+    with Step("Downloading LingQs", out, FakeClock()) as step:
+        step.update("1,200/3,937")
+        step.done("3,937 LingQs")
+    assert out.getvalue() == "Downloading LingQs… 3,937 LingQs\n"

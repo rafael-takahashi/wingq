@@ -18,8 +18,10 @@ class Step:
         self.clock = clock
         self.live = live
         self.result = ""
+        self.status = ""
         self._stop = threading.Event()
         self._ticker: threading.Thread | None = None
+        self._lock = threading.Lock()  # the ticker thread and update() both write
 
     def __enter__(self) -> "Step":
         self.start = self.clock()
@@ -32,8 +34,15 @@ class Step:
     def done(self, result: str) -> None:
         self.result = result
 
+    def update(self, status: str) -> None:
+        """Show `status` (e.g. "1,200/3,937") before the elapsed time on a live line."""
+        self.status = status
+        if self.live:
+            self.tick()
+
     def tick(self) -> None:
-        self._write(f"\r{self.label}… {self._elapsed()}s")
+        elapsed = f"{self.status} ({self._elapsed()}s)" if self.status else f"{self._elapsed()}s"
+        self._write(f"\r{self.label}… {elapsed}")
 
     def __exit__(self, exc_type, exc, tb) -> None:
         self._stop.set()
@@ -55,5 +64,6 @@ class Step:
             self.tick()
 
     def _write(self, text: str) -> None:
-        self.stream.write(text)
-        self.stream.flush()
+        with self._lock:
+            self.stream.write(text)
+            self.stream.flush()

@@ -24,6 +24,16 @@ def test_fetch_all_follows_next_links():
     assert fetch_all("p1", pages.__getitem__) == [1, 2, 3]
 
 
+def test_fetch_all_reports_progress_after_each_page():
+    pages = {
+        "p1": {"count": 3, "results": [1, 2], "next": "p2"},
+        "p2": {"count": 3, "results": [3], "next": None},
+    }
+    seen = []
+    fetch_all("p1", pages.__getitem__, on_page=lambda done, total: seen.append((done, total)))
+    assert seen == [(2, 3), (3, 3)]
+
+
 def test_known_words_are_unique_and_sorted():
     results = [{"pk": 1, "word": "猫"}, {"pk": 2, "word": "犬"}, {"pk": 3, "word": "猫"}]
     assert known_words_from(results) == ["犬", "猫"]

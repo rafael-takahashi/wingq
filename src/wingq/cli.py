@@ -92,13 +92,19 @@ def _vocab(args, env):
     get_page = lingq.http_get_page(_require(env, "LINGQ_API_KEY"))
     data = Paths.default().data
     data.mkdir(parents=True, exist_ok=True)
-    known = lingq.known_words_from(
-        lingq.fetch_all(f"{lingq.API}/v2/{args.lang}/known-words/?page_size=200", get_page)
-    )
-    cards = lingq.lingqs_from(lingq.fetch_all(f"{lingq.API}/v3/{args.lang}/cards/?page_size=200", get_page))
+    with _step("Downloading known words") as step:
+        known = lingq.known_words_from(
+            lingq.fetch_all(f"{lingq.API}/v2/{args.lang}/known-words/?page_size=200", get_page, _page_progress(step))
+        )
+        step.done(f"{len(known):,} words")
+    with _step("Downloading LingQs") as step:
+        cards = lingq.lingqs_from(
+            lingq.fetch_all(f"{lingq.API}/v3/{args.lang}/cards/?page_size=200", get_page, _page_progress(step))
+        )
+        step.done(f"{len(cards):,} LingQs")
     (data / "known_words.json").write_text(json.dumps(known, ensure_ascii=False, indent=1))
     (data / "lingqs.json").write_text(json.dumps(cards, ensure_ascii=False, indent=1))
-    print(f"saved {len(known)} known words, {len(cards)} lingqs to {data}")
+    print(f"saved to {data}")
 
 
 def _setup(args, env):
@@ -176,6 +182,10 @@ def _step(label):
     from wingq.progress import Step
 
     return Step(label, sys.stderr, time.monotonic, live=sys.stderr.isatty())
+
+
+def _page_progress(step):
+    return lambda fetched, total: step.update(f"{fetched:,}/{total:,}")
 
 
 def _get_json(url):
