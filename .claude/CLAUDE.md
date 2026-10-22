@@ -1,11 +1,12 @@
 # wingq
 
 Personal tool for studying Japanese YouTube videos with LingQ. Instead of importing
-the full transcript, a pipeline turns captions into a short curated lesson plus a
-report, tuned to the user's known vocabulary.
+the full transcript, a pipeline turns captions into a short curated lesson, tuned to
+the user's known vocabulary.
 
-Pipeline: captions → clean (LLM) → tokenize (Sudachi) → score vs known words →
-select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
+Pipeline: captions → clean (LLM, not built yet) → tokenize (Sudachi) → score vs known
+words → select i+1 sentences (LLM ranks) → export to LingQ. No report: the user
+decided against one (2026-10-22).
 
 ## Development rules
 
@@ -48,8 +49,9 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
 
 ### Domain notes
 - LingQ API: `Authorization: Token <key>` plus a non-default User-Agent (the Python
-  default gets a 403). Known words: `GET /api/v2/{lang}/known-words/`. LingQs (not
-  used yet): `GET /api/v3/{lang}/cards/`.
+  default gets a 403). Known words: `GET /api/v2/{lang}/known-words/`. LingQs:
+  `GET /api/v3/{lang}/cards/`, deliberately unused: the user prefers plain i+1 against
+  known words over weighting in-progress LingQs (2026-10-22).
 - LingQ card status: 0 new, 1 recognized, 2 familiar, 3 learned. Status 3 counts as known.
   The known-words endpoint already includes status-3 LingQs (verified 2026-10-21), so
   wingq only downloads known words.

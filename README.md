@@ -143,8 +143,4 @@ Code) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 
 ## Roadmap
 
-- Sentences that continue across captions (currently split at each caption end)
-- A report to read before studying: summary, vocabulary with readings, grammar points
-- LLM cleanup for auto-generated captions
-- Use LingQs you're still learning (status 0–2): prefer sentences that reinforce them,
-  and treat "familiar" ones as nearly known
+- LLM cleanup for auto-generated captions (no punctuation, arbitrary breaks)
