@@ -30,7 +30,7 @@ def split_sentences(captions: list[Caption]) -> list[Sentence]:
 def _turns(text: str) -> list[tuple[str | None, str]]:
     """(speaker, text) per turn; text before the first label is narration."""
     starts = _real_turn_starts(text)
-    turns = []
+    turns: list[tuple[str | None, str]] = []
     if not starts or starts[0].start() > 0:
         turns.append((None, text[: starts[0].start()] if starts else text))
     for i, m in enumerate(starts):
