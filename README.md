@@ -132,12 +132,13 @@ cd wingq
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest
+.venv/bin/ruff check && .venv/bin/ruff format --check && .venv/bin/mypy
 ```
 
 `.venv/bin/wingq` runs your working copy; it uses the same keys and vocabulary as an
 installed wingq.
 
-CI runs the suite on every push. Project conventions for contributors (and for Claude
+CI runs the tests, lint, formatting and type checks on every push. Project conventions for contributors (and for Claude
 Code) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
 
 ## Roadmap

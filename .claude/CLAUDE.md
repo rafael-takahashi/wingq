@@ -28,6 +28,8 @@ select i+1 sentences (LLM ranks) → report (LLM) → export to LingQ.
 
 ### Tests
 - Run: `.venv/bin/pytest`
+- Before committing, also run `.venv/bin/ruff check`, `.venv/bin/ruff format` and
+  `.venv/bin/mypy`; CI fails on any of them.
 - Tests never hit the network or the LLM. Use fixtures/fakes for LingQ, YouTube and
   LLM calls. Sudachi is deterministic and local, so tests may use it directly.
 - Never depend on the user's real vocabulary (`~/.local/share/wingq/`) in tests. Build
