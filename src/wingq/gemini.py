@@ -26,6 +26,10 @@ def http_options() -> types.HttpOptions:
     return types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=5))
 
 
+class _Unavailable(GeminiError):
+    """Overloaded, out of quota or a server error: another model may still answer."""
+
+
 def _generate[T: BaseModel](client, model: str, prompt: str, schema: type[T]) -> T:
     """Ask `model` for JSON matching `schema`; GeminiError on API errors or a bad response."""
     try:
@@ -35,29 +39,43 @@ def _generate[T: BaseModel](client, model: str, prompt: str, schema: type[T]) ->
             config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=schema),
         )
     except errors.APIError as e:
-        raise GeminiError(f"{model} failed: {e}. Try again later or pass --model (see `wingq models`)") from e
+        error = _Unavailable if e.code == 429 or e.code >= 500 else GeminiError
+        raise error(f"{model} failed: {e}") from e
     if not isinstance(response.parsed, schema):
         raise GeminiError(f"unparseable {schema.__name__} from {model}: {response.text!r:.200}")
     return response.parsed
 
 
-class GeminiRanker:
-    """`client` is a `google.genai.Client`; tests pass a fake."""
+class _Gemini:
+    """Tries `models` in order, moving on only when one is unavailable.
 
-    def __init__(self, client, model: str):
+    `client` is a `google.genai.Client`; tests pass a fake. After a call,
+    `used_model` is the model that answered.
+    """
+
+    def __init__(self, client, models: list[str]):
         self.client = client
-        self.model = model
+        self.models = models
+        self.used_model: str | None = None
 
+    def _ask[T: BaseModel](self, prompt: str, schema: type[T]) -> T:
+        failures = []
+        for model in self.models:
+            try:
+                parsed = _generate(self.client, model, prompt, schema)
+            except _Unavailable as e:
+                failures.append(str(e))
+                continue
+            self.used_model = model
+            return parsed
+        raise GeminiError("; ".join(failures) + ". Try again later or pass --model (see `wingq models`)")
+
+
+class GeminiRanker(_Gemini):
     def __call__(self, prompt: str) -> list[int]:
-        return _generate(self.client, self.model, prompt, Ranking).ids
+        return self._ask(prompt, Ranking).ids
 
 
-class GeminiCleaner:
-    """`client` is a `google.genai.Client`; tests pass a fake."""
-
-    def __init__(self, client, model: str):
-        self.client = client
-        self.model = model
-
+class GeminiCleaner(_Gemini):
     def __call__(self, prompt: str) -> dict[int, str]:
-        return {line.id: line.text for line in _generate(self.client, self.model, prompt, Corrections).lines}
+        return {line.id: line.text for line in self._ask(prompt, Corrections).lines}

@@ -3,7 +3,7 @@ import io
 import pytest
 
 from wingq.cli import (
-    DEFAULT_MODEL,
+    DEFAULT_MODELS,
     HIGHLIGHT,
     build_parser,
     format_picks,
@@ -11,7 +11,8 @@ from wingq.cli import (
     lesson_title,
     main,
     resolve_level,
-    resolve_model,
+    resolve_models,
+    via,
 )
 from wingq.select import Candidate
 from wingq.sentences import Sentence
@@ -64,15 +65,24 @@ def test_models_takes_no_arguments():
 
 
 def test_model_flag_wins_over_env():
-    assert resolve_model("flag-model", {"GEMINI_MODEL": "env-model"}) == "flag-model"
+    assert resolve_models("flag-model", {"GEMINI_MODEL": "env-model"}) == ["flag-model"]
 
 
 def test_model_falls_back_to_env():
-    assert resolve_model(None, {"GEMINI_MODEL": "env-model"}) == "env-model"
+    assert resolve_models(None, {"GEMINI_MODEL": "env-model"}) == ["env-model"]
 
 
-def test_model_defaults_to_a_flash_model_when_unset():
-    assert resolve_model(None, {}) == DEFAULT_MODEL == "gemini-3.8-flash"
+def test_default_is_a_list_of_flash_models_to_fall_back_through():
+    assert resolve_models(None, {}) == list(DEFAULT_MODELS)
+    assert DEFAULT_MODELS == ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash")
+
+
+def test_first_model_answering_needs_no_mention():
+    assert via(["a", "b"], used="a") == ""
+
+
+def test_fallback_model_is_named_with_the_ones_skipped():
+    assert via(["a", "b", "c"], used="c") == " via c (a, b unavailable)"
 
 
 def test_level_flag_wins_over_known_word_count():

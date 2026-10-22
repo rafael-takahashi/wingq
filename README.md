@@ -65,8 +65,8 @@ Update to the latest version with `pipx upgrade wingq`.
 ### Where wingq keeps things
 
 - Keys and settings: `~/.config/wingq/.env` (readable only by you). Run `wingq setup`
-  again to change a key. Optional: add `GEMINI_MODEL=<name>` to override the default
-  model (`gemini-3.8-flash`).
+  again to change a key. Optional: add `GEMINI_MODEL=<name>` to always use one model
+  instead of the default list (see `wingq models`).
 - Vocabulary: `~/.local/share/wingq/`, refreshed by `wingq vocab`.
 - Environment variables with the same names override the file.
 
@@ -90,8 +90,13 @@ wingq vocab --lang ja    # same, explicit
 
 ### `wingq models`
 
-List the Gemini models your key can use. wingq defaults to `gemini-3.8-flash`; to use
-another, pass `--model` or set `GEMINI_MODEL`.
+List the Gemini models your key can use.
+
+By default wingq tries `gemini-3.8-flash`, then `gemini-3.7-flash`, then
+`gemini-3.5-flash`, moving on only when a model is overloaded or out of free quota.
+The progress line says when a fallback answered, e.g. `30 picks via gemini-3.7-flash
+(gemini-3.8-flash unavailable)`. To use one model only, pass `--model` or set
+`GEMINI_MODEL`: a model you choose is never swapped for another.
 
 ```bash
 wingq models
@@ -114,7 +119,7 @@ wingq lesson <url> --model gemini-3.8-flash --level "Beginner 2" --notes "I like
 | Option | Default | |
 |---|---|---|
 | `--target N` | `30` | Maximum number of sentences to pick |
-| `--model NAME` | `GEMINI_MODEL`, else `gemini-3.8-flash` | Gemini model to rank with |
+| `--model NAME` | `GEMINI_MODEL`, else the fallback list | Gemini model for cleanup and ranking |
 | `--level LEVEL` | your known-word count | Your level, for the LLM |
 | `--notes TEXT` | none | Anything else the LLM should know about you |
 | `--no-export` | off | Only print the picks; don't create a LingQ lesson |

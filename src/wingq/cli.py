@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from wingq.config import Paths, run_setup
 from wingq.select import Candidate
 
-DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_MODELS = ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash")
 
 HIGHLIGHT = "\x1b[1;33m"  # bold yellow
 DIM = "\x1b[2m"
@@ -35,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     lesson = commands.add_parser("lesson", help="pick the most useful sentences from a video")
     lesson.add_argument("url")
-    lesson.add_argument("--model", help=f"Gemini model (default: GEMINI_MODEL or {DEFAULT_MODEL!r})")
+    lesson.add_argument("--model", help=f"Gemini model (default: GEMINI_MODEL, else {', then '.join(DEFAULT_MODELS)})")
     lesson.add_argument("--target", type=int, default=30, help="max sentences to pick")
     lesson.add_argument("--level", help="learner level (default: your known-word count)")
     lesson.add_argument("--notes", default="", help="free-form notes about you for the LLM")
@@ -43,9 +43,21 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def resolve_model(flag: str | None, env: Mapping[str, str]) -> str:
-    """--model, else GEMINI_MODEL, else DEFAULT_MODEL."""
-    return flag or env.get("GEMINI_MODEL") or DEFAULT_MODEL
+def resolve_models(flag: str | None, env: Mapping[str, str]) -> list[str]:
+    """--model, else GEMINI_MODEL, else DEFAULT_MODELS to fall back through.
+
+    A model you chose is used alone: no silent switch to another one.
+    """
+    chosen = flag or env.get("GEMINI_MODEL")
+    return [chosen] if chosen else list(DEFAULT_MODELS)
+
+
+def via(models: list[str], used: str) -> str:
+    """How to report the model that answered: nothing if it was the first choice."""
+    if used == models[0]:
+        return ""
+    skipped = models[: models.index(used)]
+    return f" via {used} ({', '.join(skipped)} unavailable)"
 
 
 def resolve_level(flag: str | None, known_words: int) -> str:
@@ -145,7 +157,7 @@ def _lesson(args, env):
     from wingq.select import Learner, find_candidates, select
     from wingq.vocab import build_known_lemmas
 
-    model = resolve_model(args.model, env)
+    models = resolve_models(args.model, env)
     data = Paths.default().data
     try:
         known = build_known_lemmas(json.loads((data / "known_words.json").read_text()))
@@ -156,15 +168,19 @@ def _lesson(args, env):
         title = lesson_title(video_title(transcript.video_id, _get_json))
         step.done("auto-generated" if transcript.is_generated else "manual")
     client = _gemini_client(env)
-    label = f"Cleaning auto-generated captions with {model}" if transcript.is_generated else "Splitting sentences"
+    cleaner = GeminiCleaner(client, models)
+    label = f"Cleaning auto-generated captions with {models[0]}" if transcript.is_generated else "Splitting sentences"
     with _step(label) as step:
-        sentences = transcript_sentences(transcript, GeminiCleaner(client, model))
+        sentences = transcript_sentences(transcript, cleaner)
         candidates = find_candidates(sentences, known)
-        step.done(f"{len(sentences)} sentences, {len(candidates)} candidates")
+        used = via(models, cleaner.used_model) if cleaner.used_model else ""
+        step.done(f"{len(sentences)} sentences, {len(candidates)} candidates{used}")
     learner = Learner(resolve_level(args.level, len(known)), args.notes)
-    with _step(f"Ranking with {model}") as step:
-        picks = select(sentences, candidates, learner, GeminiRanker(client, model), target=args.target)
-        step.done(f"{len(picks)} picks")
+    ranker = GeminiRanker(client, models)
+    with _step(f"Ranking with {models[0]}") as step:
+        picks = select(sentences, candidates, learner, ranker, target=args.target)
+        used = via(models, ranker.used_model) if ranker.used_model else ""
+        step.done(f"{len(picks)} picks{used}")
     print()
     print(format_picks(picks, color=sys.stdout.isatty()))
     if picks and not args.no_export:
