@@ -140,9 +140,9 @@ def _models(args, env):
 
 def _lesson(args, env):
     from wingq.captions import fetch_transcript, video_title
-    from wingq.gemini import GeminiRanker
+    from wingq.clean import transcript_sentences
+    from wingq.gemini import GeminiCleaner, GeminiRanker
     from wingq.select import Learner, find_candidates, select
-    from wingq.sentences import split_sentences
     from wingq.vocab import build_known_lemmas
 
     model = resolve_model(args.model, env)
@@ -154,12 +154,16 @@ def _lesson(args, env):
     with _step("Fetching captions") as step:
         transcript = fetch_transcript(args.url)
         title = lesson_title(video_title(transcript.video_id, _get_json))
-        sentences = split_sentences(transcript.captions)
+        step.done("auto-generated" if transcript.is_generated else "manual")
+    client = _gemini_client(env)
+    label = f"Cleaning auto-generated captions with {model}" if transcript.is_generated else "Splitting sentences"
+    with _step(label) as step:
+        sentences = transcript_sentences(transcript, GeminiCleaner(client, model))
         candidates = find_candidates(sentences, known)
         step.done(f"{len(sentences)} sentences, {len(candidates)} candidates")
     learner = Learner(resolve_level(args.level, len(known)), args.notes)
     with _step(f"Ranking with {model}") as step:
-        picks = select(sentences, candidates, learner, GeminiRanker(_gemini_client(env), model), target=args.target)
+        picks = select(sentences, candidates, learner, GeminiRanker(client, model), target=args.target)
         step.done(f"{len(picks)} picks")
     print()
     print(format_picks(picks, color=sys.stdout.isatty()))
@@ -206,10 +210,10 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     load_dotenv(Paths.default().env_file)
     from wingq.captions import CaptionsError
-    from wingq.gemini import RankerError
+    from wingq.gemini import GeminiError
     from wingq.lingq import LingQError
 
     try:
         {"setup": _setup, "vocab": _vocab, "models": _models, "lesson": _lesson}[args.command](args, os.environ)
-    except (CaptionsError, RankerError, LingQError) as e:
+    except (CaptionsError, GeminiError, LingQError) as e:
         sys.exit(f"wingq: {e}")

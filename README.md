@@ -19,7 +19,11 @@ captions → sentences → score against your LingQ vocabulary → i+1 candidate
 - **Deterministic work is plain code.** Tokenizing, matching and counting unknown words
   never go through the LLM. The LLM (Gemini) only judges which candidates are most
   worth studying.
-- **Japanese only** for now, and works best with manually created captions.
+- **Manual or auto-generated captions.** Manual captions are used as they are. For
+  videos with only YouTube's automatic captions, the chunks are joined into sentences
+  and Gemini fixes misheard words (ブド畑 → ブドウ畑) before scoring. That takes one
+  more Gemini call, so those lessons take longer.
+- **Japanese only** for now.
 
 ## Example
 
@@ -136,9 +140,5 @@ python3 -m venv .venv
 `.venv/bin/wingq` runs your working copy; it uses the same keys and vocabulary as an
 installed wingq.
 
-CI runs the tests, lint, formatting and type checks on every push. Project conventions for contributors (and for Claude
-Code) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
-
-## Roadmap
-
-- LLM cleanup for auto-generated captions (no punctuation, arbitrary breaks)
+CI runs the tests, lint, formatting and type checks on every push. Project conventions
+for contributors (and for Claude Code) are in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).

@@ -4,7 +4,8 @@ Personal tool for studying Japanese YouTube videos with LingQ. Instead of import
 the full transcript, a pipeline turns captions into a short curated lesson, tuned to
 the user's known vocabulary.
 
-Pipeline: captions → clean (LLM, not built yet) → tokenize (Sudachi) → score vs known
+Pipeline: captions → sentences (manual: `split_sentences`; auto-generated:
+`segment_generated`, then `clean.clean` via LLM) → tokenize (Sudachi) → score vs known
 words → select i+1 sentences (LLM ranks) → export to LingQ. No report: the user
 decided against one (2026-10-22).
 

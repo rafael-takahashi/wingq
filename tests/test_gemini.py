@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from google.genai import errors
 
-from wingq.gemini import GeminiRanker, RankerError, Ranking, http_options
+from wingq.gemini import Corrections, GeminiCleaner, GeminiError, GeminiRanker, Ranking, http_options
 
 
 class FakeModels:
@@ -44,7 +44,7 @@ def test_requests_json_matching_the_ranking_schema():
 
 
 def test_unparseable_response_raises():
-    with pytest.raises(RankerError):
+    with pytest.raises(GeminiError):
         GeminiRanker(fake_client(None), model="some-model")("prompt")
 
 
@@ -55,10 +55,30 @@ class OverloadedModels:
 
 def test_api_error_raises_with_a_hint_to_retry_or_switch_model():
     ranker = GeminiRanker(SimpleNamespace(models=OverloadedModels()), model="some-model")
-    with pytest.raises(RankerError) as e:
+    with pytest.raises(GeminiError) as e:
         ranker("prompt")
     assert "some-model" in str(e.value) and "--model" in str(e.value) and "high demand" in str(e.value)
 
 
 def test_client_retries_failed_requests_a_few_times():
     assert http_options().retry_options.attempts >= 3
+
+
+# cleaner
+
+CORRECTIONS = Corrections.model_validate({"lines": [{"id": 0, "text": "山のてっぺんが見えます。"}]})
+
+
+def test_cleaner_returns_corrections_by_id():
+    assert GeminiCleaner(fake_client(CORRECTIONS), model="some-model")("prompt") == {0: "山のてっぺんが見えます。"}
+
+
+def test_cleaner_requests_json_matching_the_corrections_schema():
+    client = fake_client(CORRECTIONS)
+    GeminiCleaner(client, model="some-model")("prompt")
+    assert client.models.calls[0].config.response_schema is Corrections
+
+
+def test_cleaner_unparseable_response_raises():
+    with pytest.raises(GeminiError):
+        GeminiCleaner(fake_client(None), model="some-model")("prompt")
