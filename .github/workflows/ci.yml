@@ -1,7 +1,10 @@
-name: test
+name: ci
 
+# Pushes to main and pull requests, each once (a PR branch would otherwise
+# trigger both push and pull_request)
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
