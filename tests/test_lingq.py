@@ -3,7 +3,7 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from wingq.lingq import API, LingQError, build_request, lingq_error, export_lesson, fetch_all, known_words_from, lesson_form, lesson_url, lingqs_from
+from wingq.lingq import API, LingQError, NoRedirect, build_request, lingq_error, export_lesson, fetch_all, known_words_from, lesson_form, lesson_url, lingqs_from
 
 
 def test_request_authenticates_with_token():
@@ -115,3 +115,14 @@ def test_other_http_errors_mention_the_status():
 
 def test_network_errors_say_lingq_is_unreachable():
     assert "can't reach LingQ" in str(lingq_error(urllib.error.URLError("Name or service not known")))
+
+
+def test_lingq_requests_refuse_redirects_so_the_key_stays_with_lingq():
+    # urllib would copy the Authorization header to wherever a redirect points
+    req = build_request(f"{API}/v2/ja/known-words/", "abc")
+    assert NoRedirect().redirect_request(req, None, 302, "Found", {}, "http://elsewhere.example/") is None
+
+
+def test_redirect_error_says_the_request_was_not_followed():
+    error = lingq_error(urllib.error.HTTPError("https://x", 302, "Found", {"Location": "http://elsewhere.example/"}, None))
+    assert "redirect" in str(error) and "elsewhere.example" in str(error)

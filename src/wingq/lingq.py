@@ -16,9 +16,21 @@ class LingQError(Exception):
     pass
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects: urllib would forward the Authorization header to any host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None  # urllib then raises the 3xx as an HTTPError
+
+
+_open = urllib.request.build_opener(NoRedirect).open
+
+
 def lingq_error(e: urllib.error.URLError) -> LingQError:
     """A one-line LingQError for a failed request."""
     if isinstance(e, urllib.error.HTTPError):
+        if 300 <= e.code < 400:
+            return LingQError(f"LingQ redirected to {e.headers.get('Location')}; not following it with your key")
         if e.code in (401, 403):
             return LingQError(f"LingQ rejected the request ({e.code}): check LINGQ_API_KEY in .env")
         return LingQError(f"LingQ answered {e.code} {e.reason} for {e.url}")
@@ -62,7 +74,7 @@ def lingqs_from(cards: list[dict]) -> list[dict]:
 def http_get_page(key: str) -> Callable[[str], dict]:
     def get_page(url: str) -> dict:
         try:
-            with urllib.request.urlopen(build_request(url, key)) as resp:
+            with _open(build_request(url, key)) as resp:
                 page = json.load(resp)
         except urllib.error.URLError as e:
             raise lingq_error(e) from e
@@ -76,7 +88,7 @@ def http_get_page(key: str) -> Callable[[str], dict]:
 def http_post_form(key: str) -> Callable[[str, dict], dict]:
     def post(url: str, form: dict) -> dict:
         try:
-            with urllib.request.urlopen(build_request(url, key, form)) as resp:
+            with _open(build_request(url, key, form)) as resp:
                 return json.load(resp)
         except urllib.error.URLError as e:
             raise lingq_error(e) from e
