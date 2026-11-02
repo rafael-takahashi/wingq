@@ -225,7 +225,10 @@ def _page_progress(step):
 def _get_json(url):
     import urllib.request
 
-    with urllib.request.urlopen(url) as resp:
+    from wingq.captions import CONNECT_TIMEOUT
+
+    # urllib has one limit for connecting and reading; a title is small, so keep it short
+    with urllib.request.urlopen(url, timeout=CONNECT_TIMEOUT) as resp:
         return json.load(resp)
 
 

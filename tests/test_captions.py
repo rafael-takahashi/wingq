@@ -5,7 +5,17 @@ import requests
 from youtube_transcript_api import FetchedTranscriptSnippet, NoTranscriptFound
 from youtube_transcript_api._errors import RequestBlocked, VideoUnavailable
 
-from wingq.captions import Caption, CaptionsError, CaptionsNotFound, fetch_transcript, parse_video_id, video_title
+from wingq.captions import (
+    CONNECT_TIMEOUT,
+    READ_TIMEOUT,
+    Caption,
+    CaptionsError,
+    CaptionsNotFound,
+    fetch_transcript,
+    parse_video_id,
+    video_title,
+    youtube_session,
+)
 
 VID = "dQw4w9WgXcQ"
 
@@ -125,6 +135,49 @@ def test_unreachable_youtube_is_a_one_line_captions_error():
     with pytest.raises(CaptionsError) as e:
         fetch_transcript(VID, api=FailingApi(lambda _: requests.ConnectionError("Name or service not known")))
     assert "can't reach YouTube" in str(e.value)
+
+
+# timeouts: a fetch takes about a second; without a limit a dead connection hangs for minutes
+
+
+class RecordingAdapter(requests.adapters.BaseAdapter):
+    def __init__(self):
+        super().__init__()
+        self.timeouts = []
+
+    def send(self, request, timeout=None, **kwargs):
+        self.timeouts.append(timeout)
+        response = requests.Response()
+        response.status_code = 200
+        return response
+
+    def close(self):
+        pass
+
+
+def test_youtube_requests_have_a_timeout():
+    session = youtube_session()
+    adapter = RecordingAdapter()
+    session.mount("https://", adapter)
+    session.get("https://www.youtube.com/watch?v=x")
+    session.post("https://www.youtube.com/youtubei/v1/player", json={})
+    assert adapter.timeouts == [(CONNECT_TIMEOUT, READ_TIMEOUT)] * 2
+
+
+def test_connecting_has_a_short_limit_since_each_address_is_tried_in_turn():
+    # Regression: broken IPv6 cost a full timeout per IPv6 address, 4 minutes in all
+    assert 3 <= CONNECT_TIMEOUT <= 10
+
+
+def test_waiting_for_an_answer_has_a_generous_limit():
+    assert READ_TIMEOUT >= 20
+
+
+def test_timed_out_fetch_says_youtube_did_not_answer():
+    # Regression: with broken IPv6, fetching captions hung for 10 minutes
+    with pytest.raises(CaptionsError) as e:
+        fetch_transcript(VID, api=FailingApi(lambda _: requests.ConnectTimeout("timed out")))
+    assert "can't reach YouTube" in str(e.value) and "no answer" in str(e.value)
 
 
 def test_fetch_accepts_a_url():

@@ -11,6 +11,24 @@ from youtube_transcript_api import CouldNotRetrieveTranscript, NoTranscriptFound
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 
 
+# A fetch normally takes about a second; without limits a dead connection (e.g. broken
+# IPv6) hangs for minutes. Connecting takes milliseconds, but each of a host's addresses
+# is tried in turn, so its limit is short. The read limit is between bytes of the answer.
+CONNECT_TIMEOUT = 5
+READ_TIMEOUT = 30
+
+
+class _TimeoutSession(requests.Session):
+    def request(self, *args, **kwargs):  # type: ignore[override]
+        kwargs.setdefault("timeout", (CONNECT_TIMEOUT, READ_TIMEOUT))
+        return super().request(*args, **kwargs)
+
+
+def youtube_session() -> requests.Session:
+    """A session whose requests give up on a dead connection instead of hanging."""
+    return _TimeoutSession()
+
+
 @dataclass(frozen=True)
 class Caption:
     text: str
@@ -66,7 +84,7 @@ def fetch_transcript(video_id: str, api=None, lang: str = "ja") -> Transcript:
     """
     video_id = parse_video_id(video_id)
     try:
-        tracks = (api or YouTubeTranscriptApi()).list(video_id)
+        tracks = (api or YouTubeTranscriptApi(http_client=youtube_session())).list(video_id)
         for find in (tracks.find_manually_created_transcript, tracks.find_generated_transcript):
             try:
                 track = find([lang])
@@ -78,6 +96,8 @@ def fetch_transcript(video_id: str, api=None, lang: str = "ja") -> Transcript:
         # The library's message is a multi-line essay; its first sentence is enough
         reason = e.cause.splitlines()[0].split(". ")[0].rstrip(".:")
         raise CaptionsError(f"can't get captions for {video_id}: {reason}") from e
+    except requests.Timeout as e:
+        raise CaptionsError("can't reach YouTube: no answer, check your connection") from e
     except requests.RequestException as e:  # offline, DNS, proxy: not wrapped by the library
         raise CaptionsError(f"can't reach YouTube: {type(e).__name__}") from e
     raise CaptionsNotFound(f"no {lang} captions for {video_id}")
