@@ -97,7 +97,8 @@ wingq vocab --lang ja    # same, explicit
 List the Gemini models your key can use.
 
 By default wingq tries `gemini-3.8-flash`, then `gemini-3.7-flash`, then
-`gemini-3.5-flash`, moving on only when a model is overloaded or out of free quota.
+`gemini-3.5-flash`, moving on only when a model is overloaded, out of free quota or
+gives no answer in 10 minutes.
 The progress line says when a fallback answered, e.g. `30 picks via gemini-3.7-flash
 (gemini-3.8-flash unavailable)`. To use one model only, pass `--model` or set
 `GEMINI_MODEL`: a model you choose is never swapped for another.
