@@ -15,6 +15,11 @@ def test_vocabulary_lives_in_the_user_data_dir(monkeypatch, tmp_path):
     assert Paths.default().data == tmp_path / "wingq"
 
 
+def test_checkpoints_live_in_the_user_cache_dir(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    assert Paths.default().cache == tmp_path / "wingq"
+
+
 # setup
 
 
