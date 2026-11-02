@@ -15,13 +15,15 @@ KEYS = ("LINGQ_API_KEY", "GEMINI_API_KEY")
 class Paths:
     env_file: Path  # API keys and optional settings, KEY=value lines
     data: Path  # vocabulary downloaded by `wingq vocab`
+    cache: Path  # per-video checkpoints, safe to delete
 
     @classmethod
     def default(cls) -> Paths:
-        """Per-user dirs (~/.config/wingq, ~/.local/share/wingq on Linux)."""
+        """Per-user dirs (~/.config/wingq, ~/.local/share/wingq, ~/.cache/wingq on Linux)."""
         return cls(
             env_file=Path(platformdirs.user_config_dir("wingq")) / ".env",
             data=Path(platformdirs.user_data_dir("wingq")),
+            cache=Path(platformdirs.user_cache_dir("wingq")),
         )
 
 

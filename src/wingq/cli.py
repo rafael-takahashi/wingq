@@ -10,6 +10,7 @@ from wingq.config import Paths, run_setup
 from wingq.select import Candidate
 
 DEFAULT_MODELS = ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash")
+CHECKPOINT_MAX_AGE_DAYS = 30
 
 HIGHLIGHT = "\x1b[1;33m"  # bold yellow
 DIM = "\x1b[2m"
@@ -151,40 +152,62 @@ def _models(args, env):
 
 
 def _lesson(args, env):
-    from wingq.captions import fetch_transcript, video_title
-    from wingq.clean import transcript_sentences
-    from wingq.gemini import GeminiCleaner, GeminiRanker
+    import time
+
+    from wingq import checkpoint
+    from wingq.captions import parse_video_id
+    from wingq.gemini import GeminiRanker
     from wingq.select import Learner, find_candidates, select
     from wingq.vocab import build_known_lemmas
 
     models = resolve_models(args.model, env)
-    data = Paths.default().data
+    paths = Paths.default()
     try:
-        known = build_known_lemmas(json.loads((data / "known_words.json").read_text()))
+        known = build_known_lemmas(json.loads((paths.data / "known_words.json").read_text()))
     except FileNotFoundError:
         sys.exit("no vocabulary yet: run `wingq vocab` first")
-    with _step("Fetching captions") as step:
-        transcript = fetch_transcript(args.url)
-        title = lesson_title(video_title(transcript.video_id, _get_json))
-        step.done("auto-generated" if transcript.is_generated else "manual")
     client = _gemini_client(env)
-    cleaner = GeminiCleaner(client, models)
-    label = f"Cleaning auto-generated captions with {models[0]}" if transcript.is_generated else "Splitting sentences"
-    with _step(label) as step:
-        sentences = transcript_sentences(transcript, cleaner)
-        candidates = find_candidates(sentences, known)
-        used = via(models, cleaner.used_model) if cleaner.used_model else ""
-        step.done(f"{len(sentences)} sentences, {len(candidates)} candidates{used}")
+    checkpoint.prune(paths.cache, CHECKPOINT_MAX_AGE_DAYS, time.time())
+    video = checkpoint.load(paths.cache, parse_video_id(args.url))
+    if video:
+        with _step("Using saved captions") as step:
+            step.done(f"{len(video.sentences)} sentences")
+    else:
+        video = _process_video(args.url, client, models)
+        checkpoint.save(paths.cache, video)
+    sentences = video.sentences
+    candidates = find_candidates(sentences, known)
     learner = Learner(resolve_level(args.level, len(known)), args.notes)
     ranker = GeminiRanker(client, models)
-    with _step(f"Ranking with {models[0]}") as step:
+    with _step(f"Ranking {len(candidates)} candidates with {models[0]}") as step:
         picks = select(sentences, candidates, learner, ranker, target=args.target)
         used = via(models, ranker.used_model) if ranker.used_model else ""
         step.done(f"{len(picks)} picks{used}")
     print()
     print(format_picks(picks, color=sys.stdout.isatty()))
     if picks and not args.no_export:
-        _export(title, lesson_text(picks), env)
+        _export(lesson_title(video.title), lesson_text(picks), env)
+        checkpoint.delete(paths.cache, video.video_id)  # done: a rerun would only duplicate the lesson
+
+
+def _process_video(url, client, models):
+    """Fetch the captions and turn them into clean sentences (the slow part, checkpointed)."""
+    from wingq.captions import fetch_transcript, video_title
+    from wingq.checkpoint import Video
+    from wingq.clean import transcript_sentences
+    from wingq.gemini import GeminiCleaner
+
+    with _step("Fetching captions") as step:
+        transcript = fetch_transcript(url)
+        title = video_title(transcript.video_id, _get_json)
+        step.done("auto-generated" if transcript.is_generated else "manual")
+    cleaner = GeminiCleaner(client, models)
+    label = f"Cleaning auto-generated captions with {models[0]}" if transcript.is_generated else "Splitting sentences"
+    with _step(label) as step:
+        sentences = transcript_sentences(transcript, cleaner)
+        used = via(models, cleaner.used_model) if cleaner.used_model else ""
+        step.done(f"{len(sentences)} sentences{used}")
+    return Video(transcript.video_id, title, transcript.is_generated, sentences)
 
 
 def _step(label):
@@ -202,7 +225,10 @@ def _page_progress(step):
 def _get_json(url):
     import urllib.request
 
-    with urllib.request.urlopen(url) as resp:
+    from wingq.captions import CONNECT_TIMEOUT
+
+    # urllib has one limit for connecting and reading; a title is small, so keep it short
+    with urllib.request.urlopen(url, timeout=CONNECT_TIMEOUT) as resp:
         return json.load(resp)
 
 

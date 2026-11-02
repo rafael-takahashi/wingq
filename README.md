@@ -68,6 +68,10 @@ Update to the latest version with `pipx upgrade wingq`.
   again to change a key. Optional: add `GEMINI_MODEL=<name>` to always use one model
   instead of the default list (see `wingq models`).
 - Vocabulary: `~/.local/share/wingq/`, refreshed by `wingq vocab`.
+- Checkpoints: `~/.cache/wingq/`, one file per video with its captions already split
+  and cleaned. Running a video again (say, after a dropped connection or with another
+  `--target`) skips straight to ranking. A checkpoint is deleted once its lesson is
+  in LingQ, and any left over after 30 days is deleted too. Safe to delete by hand.
 - Environment variables with the same names override the file.
 
 (Paths are for Linux; macOS and Windows use their usual per-user folders.)

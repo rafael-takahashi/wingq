@@ -6,7 +6,9 @@ the user's known vocabulary.
 
 Pipeline: captions → sentences (manual: `split_sentences`; auto-generated:
 `segment_generated`, then `clean.clean` via LLM) → tokenize (Sudachi) → score vs known
-words → select i+1 sentences (LLM ranks) → export to LingQ. No report: the user
+words → select i+1 sentences (LLM ranks) → export to LingQ. The sentences (after
+cleanup) are checkpointed per video in `~/.cache/wingq/` (`checkpoint.py`), so a rerun
+skips fetching and cleaning. No report: the user
 decided against one (2026-10-22).
 
 ## Development rules

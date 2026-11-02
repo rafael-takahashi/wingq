@@ -146,3 +146,14 @@ def test_cleaner_falls_back_the_same_way():
     cleaner = GeminiCleaner(client, models=["a", "b"])
     assert cleaner("prompt") == {0: "山のてっぺんが見えます。"}
     assert cleaner.used_model == "b"
+
+
+def test_lost_connection_raises_gemini_error():
+    # Regression: a connection reset mid-request escaped as an httpx traceback
+    import httpx
+
+    client = SimpleNamespace(models=FailingFor({"a"}, httpx.ReadError("[Errno 104] Connection reset by peer")))
+    with pytest.raises(GeminiError) as e:
+        GeminiRanker(client, models=["a", "b"])("prompt")
+    assert "can't reach Gemini" in str(e.value)
+    assert client.models.calls == ["a"]  # another model is just as unreachable

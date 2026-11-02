@@ -1,16 +1,17 @@
 [build-system]
-requires = ["setuptools>=84.2.0"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "wingq"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.14"
 dependencies = [
     "sudachipy",
     "sudachidict_core",
     "youtube-transcript-api",
     "google-genai",
+    "httpx",
     "python-dotenv",
     "platformdirs",
     "requests",
@@ -20,7 +21,7 @@ dependencies = [
 wingq = "wingq.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff==0.17.2", "mypy==2.4.1"]
+dev = ["pytest", "ruff==0.17.3", "mypy==2.4.1"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
