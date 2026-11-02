@@ -1,0 +1,46 @@
+"""The ranking prompt, for any LLM ranker."""
+
+from dataclasses import dataclass
+
+from wingq.select import Candidate
+from wingq.sentences import Sentence
+
+
+@dataclass(frozen=True)
+class Learner:
+    level: str  # e.g. "knows 1,850 Japanese words" or "Beginner 1"
+    notes: str = ""  # free-form: interests, goals, known weak spots
+
+
+def build_prompt(sentences: list[Sentence], candidates: list[Candidate], learner: Learner, target: int) -> str:
+    transcript = "\n".join(f"[{i}] {_line(s)}" for i, s in enumerate(sentences))
+    listed = "\n".join(f"[{c.id}] {_line(c.sentence)}  (unknown: {'、'.join(c.unknown)})" for c in candidates)
+    return f"""\
+You are helping a Japanese learner turn a YouTube video into a short study lesson.
+They have already watched the whole video, so they know what it is about. They will
+now study a handful of its sentences in LingQ instead of the full transcript, and
+their time is limited.
+
+Learner level: {learner.level}
+Learner notes: {learner.notes or "none"}
+
+Below is the full transcript for context, then the candidate sentences: the ones
+containing only one or two words the learner does not know yet (listed per
+sentence). Choose up to {target} candidates most worth studying. Good picks teach
+words and grammar that come up often in everyday Japanese, use natural phrasing the
+learner could reuse, and make sense on their own. Skip candidates whose unknown word
+is a proper noun, a one-off technical term, or a mis-tokenized fragment, and skip
+filler or greetings with little to learn.
+
+Return only the candidate ids, in priority order, most useful first.
+
+## Transcript
+{transcript}
+
+## Candidates
+{listed}
+"""
+
+
+def _line(s: Sentence) -> str:
+    return f"{s.speaker}：{s.text}" if s.speaker else s.text

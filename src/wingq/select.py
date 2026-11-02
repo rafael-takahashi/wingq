@@ -1,7 +1,7 @@
 """Pick the most useful i+1 sentences for a lesson.
 
-Candidate filtering is deterministic; judging usefulness is delegated to a
-`Ranker` (an LLM adapter), whose output is validated here.
+Candidate filtering happens here; judging usefulness is delegated to a `Ranker`,
+whose output is validated here. See `scorer.FrequencyRanker` and `gemini.GeminiRanker`.
 """
 
 from collections.abc import Callable
@@ -18,14 +18,9 @@ class Candidate:
     unknown: list[str]  # dictionary forms
 
 
-@dataclass(frozen=True)
-class Learner:
-    level: str  # e.g. "knows 1,850 Japanese words" or "Beginner 1"
-    notes: str = ""  # free-form: interests, goals, known weak spots
-
-
-# Takes the prompt, returns candidate ids in priority order (most useful first)
-Ranker = Callable[[str], list[int]]
+# Takes the candidates, returns their ids in priority order (most useful first). A
+# ranker may leave out candidates it finds unsuitable.
+Ranker = Callable[[list[Candidate]], list[int]]
 
 
 def find_candidates(sentences: list[Sentence], known: set[str], max_unknown: int = 2) -> list[Candidate]:
@@ -38,53 +33,13 @@ def find_candidates(sentences: list[Sentence], known: set[str], max_unknown: int
     return candidates
 
 
-def build_prompt(sentences: list[Sentence], candidates: list[Candidate], learner: Learner, target: int) -> str:
-    transcript = "\n".join(f"[{i}] {_line(s)}" for i, s in enumerate(sentences))
-    listed = "\n".join(f"[{c.id}] {_line(c.sentence)}  (unknown: {'、'.join(c.unknown)})" for c in candidates)
-    return f"""\
-You are helping a Japanese learner turn a YouTube video into a short study lesson.
-They have already watched the whole video, so they know what it is about. They will
-now study a handful of its sentences in LingQ instead of the full transcript, and
-their time is limited.
-
-Learner level: {learner.level}
-Learner notes: {learner.notes or "none"}
-
-Below is the full transcript for context, then the candidate sentences: the ones
-containing only one or two words the learner does not know yet (listed per
-sentence). Choose up to {target} candidates most worth studying. Good picks teach
-words and grammar that come up often in everyday Japanese, use natural phrasing the
-learner could reuse, and make sense on their own. Skip candidates whose unknown word
-is a proper noun, a one-off technical term, or a mis-tokenized fragment, and skip
-filler or greetings with little to learn.
-
-Return only the candidate ids, in priority order, most useful first.
-
-## Transcript
-{transcript}
-
-## Candidates
-{listed}
-"""
-
-
-def _line(s: Sentence) -> str:
-    return f"{s.speaker}：{s.text}" if s.speaker else s.text
-
-
-def select(
-    sentences: list[Sentence],
-    candidates: list[Candidate],
-    learner: Learner,
-    ranker: Ranker,
-    target: int = 30,
-) -> list[Candidate]:
+def select(candidates: list[Candidate], ranker: Ranker, target: int = 30) -> list[Candidate]:
     """Up to `target` of the candidates, as ranked by `ranker`, in video order."""
     if not candidates:
         return []
     by_id = {c.id: c for c in candidates}
     picked: set[int] = set()
-    for i in ranker(build_prompt(sentences, candidates, learner, target)):
+    for i in ranker(candidates):
         if i in by_id:
             picked.add(i)
         if len(picked) == target:

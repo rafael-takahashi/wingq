@@ -15,6 +15,7 @@ class Token:
     lemma: str  # Sudachi dictionary form
     norm: str  # Sudachi normalized form, for matching spelling variants
     pos: str  # top-level part of speech, e.g. 名詞, 動詞, 助詞
+    pos_detail: str = ""  # second level, e.g. 固有名詞
 
 
 @cache
@@ -26,7 +27,7 @@ def tokenize(text: str) -> list[Token]:
     if not text:
         return []
     return [
-        Token(m.surface(), m.dictionary_form(), m.normalized_form(), m.part_of_speech()[0])
+        Token(m.surface(), m.dictionary_form(), m.normalized_form(), m.part_of_speech()[0], m.part_of_speech()[1])
         for m in _tokenizer().tokenize(text)
     ]
 

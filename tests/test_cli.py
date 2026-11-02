@@ -1,7 +1,9 @@
 import io
+import json
 
 import pytest
 
+from wingq.captions import Caption, Transcript
 from wingq.cli import (
     DEFAULT_MODELS,
     HIGHLIGHT,
@@ -47,6 +49,28 @@ def test_lesson_accepts_overrides():
 
 def test_lesson_exports_to_lingq_unless_told_not_to():
     assert (parse("lesson", "URL").no_export, parse("lesson", "URL", "--no-export").no_export) == (False, True)
+
+
+def test_lesson_ranks_with_the_scorer_by_default():
+    assert parse("lesson", "URL").ranker == "scorer"
+
+
+def test_lesson_can_rank_with_gemini():
+    assert parse("lesson", "URL", "--ranker", "gemini").ranker == "gemini"
+
+
+def test_lesson_rejects_an_unknown_ranker():
+    with pytest.raises(SystemExit):
+        parse("lesson", "URL", "--ranker", "dice")
+
+
+@pytest.mark.parametrize("flag", ["--notes", "--level"])
+def test_flags_only_the_llm_reads_are_refused_with_the_scorer(flag, capsys, monkeypatch, tmp_path):
+    # Silently ignoring them would look like they had an effect
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    with pytest.raises(SystemExit) as e:
+        main(["lesson", "URL", flag, "x"])
+    assert "--ranker gemini" in str(e.value)
 
 
 def test_vocab_defaults_to_japanese():
@@ -141,3 +165,47 @@ def test_setup_without_a_terminal_exits_with_a_hint(monkeypatch, tmp_path):
         main(["setup"])
     assert "interactive terminal" in str(e.value)
     assert not (tmp_path / "wingq" / ".env").exists()
+
+
+# the whole lesson command, over fakes
+
+VIDEO_ID = "6URuecMTWxU"
+
+
+@pytest.fixture
+def home(monkeypatch, tmp_path):
+    """Empty per-user dirs holding a small vocabulary, and no Gemini key."""
+    for name in ("CONFIG", "DATA", "CACHE"):
+        monkeypatch.setenv(f"XDG_{name}_HOME", str(tmp_path / name))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    data = tmp_path / "DATA" / "wingq"
+    data.mkdir(parents=True)
+    (data / "known_words.json").write_text(json.dumps(["公園", "見る"], ensure_ascii=False))
+    monkeypatch.setattr("wingq.cli._get_json", lambda url: {"title": "A video"})
+    return tmp_path
+
+
+def fetching(monkeypatch, is_generated):
+    captions = [Caption("公園で犬を見ました。", 1.0, 2.0)]
+    monkeypatch.setattr("wingq.captions.fetch_transcript", lambda url: Transcript(VIDEO_ID, captions, is_generated))
+
+
+def test_manual_captions_with_the_scorer_need_no_gemini_key(home, monkeypatch, capsys):
+    fetching(monkeypatch, is_generated=False)
+    main(["lesson", VIDEO_ID, "--no-export"])
+    assert "公園で犬を見ました。" in capsys.readouterr().out
+
+
+def test_auto_generated_captions_still_need_a_gemini_key(home, monkeypatch):
+    fetching(monkeypatch, is_generated=True)
+    with pytest.raises(SystemExit) as e:
+        main(["lesson", VIDEO_ID, "--no-export"])
+    assert "GEMINI_API_KEY" in str(e.value)
+
+
+def test_ranking_with_gemini_needs_a_gemini_key(home, monkeypatch):
+    fetching(monkeypatch, is_generated=False)
+    with pytest.raises(SystemExit) as e:
+        main(["lesson", VIDEO_ID, "--no-export", "--ranker", "gemini"])
+    assert "GEMINI_API_KEY" in str(e.value)

@@ -16,6 +16,9 @@ from wingq.gemini import (
     Ranking,
     http_options,
 )
+from wingq.rank_prompt import Learner, build_prompt
+from wingq.select import Candidate
+from wingq.sentences import Sentence
 
 
 class FakeModels:
@@ -33,23 +36,30 @@ def fake_client(parsed):
 
 
 RANKING = Ranking(ids=[4, 1])
+SENTENCES = [Sentence("犬が好きです", 0.0)]
+CANDIDATES = [Candidate(0, SENTENCES[0], ["犬"])]
+LEARNER = Learner("Beginner 1")
+
+
+def make_ranker(client, models, **options):
+    return GeminiRanker(client, models, SENTENCES, LEARNER, target=2, **options)
 
 
 def test_returns_ids_in_the_models_order():
-    ranker = GeminiRanker(fake_client(RANKING), models=["some-model"])
-    assert ranker("prompt") == [4, 1]
+    ranker = make_ranker(fake_client(RANKING), models=["some-model"])
+    assert ranker(CANDIDATES) == [4, 1]
 
 
 def test_sends_the_prompt_to_the_configured_model():
     client = fake_client(RANKING)
-    GeminiRanker(client, models=["some-model"])("the prompt")
+    make_ranker(client, models=["some-model"])(CANDIDATES)
     call = client.models.calls[0]
-    assert (call.model, call.contents) == ("some-model", "the prompt")
+    assert (call.model, call.contents) == ("some-model", build_prompt(SENTENCES, CANDIDATES, LEARNER, 2))
 
 
 def test_requests_json_matching_the_ranking_schema():
     client = fake_client(RANKING)
-    GeminiRanker(client, models=["some-model"])("prompt")
+    make_ranker(client, models=["some-model"])(CANDIDATES)
     config = client.models.calls[0].config
     assert config.response_mime_type == "application/json"
     assert config.response_schema is Ranking
@@ -57,7 +67,7 @@ def test_requests_json_matching_the_ranking_schema():
 
 def test_unparseable_response_raises():
     with pytest.raises(GeminiError):
-        GeminiRanker(fake_client(None), models=["some-model"])("prompt")
+        make_ranker(fake_client(None), models=["some-model"])(CANDIDATES)
 
 
 class OverloadedModels:
@@ -66,9 +76,9 @@ class OverloadedModels:
 
 
 def test_api_error_raises_with_a_hint_to_retry_or_switch_model():
-    ranker = GeminiRanker(SimpleNamespace(models=OverloadedModels()), models=["some-model"])
+    ranker = make_ranker(SimpleNamespace(models=OverloadedModels()), models=["some-model"])
     with pytest.raises(GeminiError) as e:
-        ranker("prompt")
+        ranker(CANDIDATES)
     assert "some-model" in str(e.value) and "--model" in str(e.value) and "high demand" in str(e.value)
 
 
@@ -121,20 +131,20 @@ class FailingFor:
 
 def test_first_model_is_used_when_available():
     client = SimpleNamespace(models=FailingFor(set(), unavailable(503)))
-    ranker = GeminiRanker(client, models=["a", "b"])
-    assert ranker("prompt") == [4, 1]
+    ranker = make_ranker(client, models=["a", "b"])
+    assert ranker(CANDIDATES) == [4, 1]
     assert (ranker.used_model, client.models.calls) == ("a", ["a"])
 
 
 def test_overloaded_model_falls_back_to_the_next():
-    ranker = GeminiRanker(SimpleNamespace(models=FailingFor({"a"}, unavailable(503))), models=["a", "b"])
-    assert ranker("prompt") == [4, 1]
+    ranker = make_ranker(SimpleNamespace(models=FailingFor({"a"}, unavailable(503))), models=["a", "b"])
+    assert ranker(CANDIDATES) == [4, 1]
     assert ranker.used_model == "b"
 
 
 def test_model_out_of_quota_falls_back_too():
-    ranker = GeminiRanker(SimpleNamespace(models=FailingFor({"a"}, unavailable(429))), models=["a", "b"])
-    ranker("prompt")
+    ranker = make_ranker(SimpleNamespace(models=FailingFor({"a"}, unavailable(429))), models=["a", "b"])
+    ranker(CANDIDATES)
     assert ranker.used_model == "b"
 
 
@@ -142,14 +152,14 @@ def test_other_errors_do_not_fall_back():
     # e.g. a bad key or request: another model would fail the same way
     client = SimpleNamespace(models=FailingFor({"a"}, unavailable(400)))
     with pytest.raises(GeminiError):
-        GeminiRanker(client, models=["a", "b"])("prompt")
+        make_ranker(client, models=["a", "b"])(CANDIDATES)
     assert client.models.calls == ["a"]
 
 
 def test_all_models_unavailable_raises_naming_them():
     client = SimpleNamespace(models=FailingFor({"a", "b"}, unavailable(503)))
     with pytest.raises(GeminiError) as e:
-        GeminiRanker(client, models=["a", "b"])("prompt")
+        make_ranker(client, models=["a", "b"])(CANDIDATES)
     assert "a" in str(e.value) and "b" in str(e.value)
 
 
@@ -164,7 +174,7 @@ def test_lost_connection_raises_gemini_error():
     # Regression: a connection reset mid-request escaped as an httpx traceback
     client = SimpleNamespace(models=FailingFor({"a"}, httpx.ReadError("[Errno 104] Connection reset by peer")))
     with pytest.raises(GeminiError) as e:
-        GeminiRanker(client, models=["a", "b"], sleep=lambda _: None)("prompt")
+        make_ranker(client, models=["a", "b"], sleep=lambda _: None)(CANDIDATES)
     assert "can't reach Gemini" in str(e.value)
     assert set(client.models.calls) == {"a"}  # another model is just as unreachable
 
@@ -214,7 +224,7 @@ def ranker_over(outcomes, models):
         return httpx.Response(200, json=outcome)
 
     client = genai.Client(api_key="test", http_options=http_options(transport=httpx.MockTransport(handle)))
-    ranker = GeminiRanker(client, models, sleep=lambda _: None)
+    ranker = make_ranker(client, models, sleep=lambda _: None)
     ranker.requested = requested
     return ranker
 
@@ -222,14 +232,14 @@ def ranker_over(outcomes, models):
 def test_a_dropped_connection_is_retried():
     # Regression: the SDK doesn't retry a reset, so one network blip ended the whole run
     ranker = ranker_over([httpx.ReadError("Connection reset by peer"), ANSWER], ["a", "b"])
-    assert ranker("prompt") == [4, 1]
+    assert ranker(CANDIDATES) == [4, 1]
     assert ranker.requested == ["a", "a"]
 
 
 def test_a_connection_that_keeps_dropping_gives_up():
     ranker = ranker_over([httpx.ReadError("reset") for _ in range(10)], ["a", "b"])
     with pytest.raises(GeminiError) as e:
-        ranker("prompt")
+        ranker(CANDIDATES)
     assert "can't reach Gemini" in str(e.value)
     assert ranker.requested == ["a"] * NETWORK_ATTEMPTS
 
@@ -237,12 +247,12 @@ def test_a_connection_that_keeps_dropping_gives_up():
 def test_a_model_that_gives_no_answer_falls_back_without_retrying():
     # The SDK would retry a timeout 5 times: 50 minutes per model
     ranker = ranker_over([httpx.ReadTimeout("timed out"), ANSWER], ["a", "b"])
-    assert ranker("prompt") == [4, 1]
+    assert ranker(CANDIDATES) == [4, 1]
     assert (ranker.requested, ranker.used_model) == (["a", "b"], "b")
 
 
 def test_every_model_giving_no_answer_raises_naming_them():
     ranker = ranker_over([httpx.ReadTimeout("timed out") for _ in range(2)], ["a", "b"])
     with pytest.raises(GeminiError) as e:
-        ranker("prompt")
+        ranker(CANDIDATES)
     assert "a gave no answer" in str(e.value) and "b gave no answer" in str(e.value)

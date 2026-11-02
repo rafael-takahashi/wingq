@@ -1,4 +1,4 @@
-"""Gemini adapters for the `Ranker` and `Cleaner` interfaces."""
+"""Gemini adapters for the `select.Ranker` and `clean.Cleaner` interfaces."""
 
 import socket
 import time
@@ -7,6 +7,10 @@ from collections.abc import Callable
 import httpx
 from google.genai import errors, types
 from pydantic import BaseModel
+
+from wingq.rank_prompt import Learner, build_prompt
+from wingq.select import Candidate
+from wingq.sentences import Sentence
 
 
 class Ranking(BaseModel):
@@ -140,8 +144,22 @@ class _Gemini:
 
 
 class GeminiRanker(_Gemini):
-    def __call__(self, prompt: str) -> list[int]:
-        return self._ask(prompt, Ranking).ids
+    def __init__(
+        self,
+        client,
+        models: list[str],
+        sentences: list[Sentence],
+        learner: Learner,
+        target: int,
+        sleep: Callable[[float], None] = time.sleep,
+    ):
+        super().__init__(client, models, sleep)
+        self.sentences = sentences
+        self.learner = learner
+        self.target = target
+
+    def __call__(self, candidates: list[Candidate]) -> list[int]:
+        return self._ask(build_prompt(self.sentences, candidates, self.learner, self.target), Ranking).ids
 
 
 class GeminiCleaner(_Gemini):

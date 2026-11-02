@@ -12,6 +12,7 @@ dependencies = [
     "youtube-transcript-api",
     "google-genai",
     "httpx",
+    "wordfreq",
     "python-dotenv",
     "platformdirs",
     "requests",

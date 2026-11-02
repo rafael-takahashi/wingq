@@ -38,8 +38,14 @@ def build_parser() -> argparse.ArgumentParser:
     lesson.add_argument("url")
     lesson.add_argument("--model", help=f"Gemini model (default: GEMINI_MODEL, else {', then '.join(DEFAULT_MODELS)})")
     lesson.add_argument("--target", type=int, default=30, help="max sentences to pick")
-    lesson.add_argument("--level", help="learner level (default: your known-word count)")
-    lesson.add_argument("--notes", default="", help="free-form notes about you for the LLM")
+    lesson.add_argument(
+        "--ranker",
+        choices=("scorer", "gemini"),
+        default="scorer",
+        help="how to choose the sentences: instantly by word frequency, or by asking Gemini",
+    )
+    lesson.add_argument("--level", help="with --ranker gemini: learner level (default: your known-word count)")
+    lesson.add_argument("--notes", default="", help="with --ranker gemini: free-form notes about you")
     lesson.add_argument("--no-export", action="store_true", help="only print the picks, don't create a LingQ lesson")
     return parser
 
@@ -156,33 +162,34 @@ def _lesson(args, env):
 
     from wingq import checkpoint
     from wingq.captions import parse_video_id
-    from wingq.gemini import GeminiRanker
-    from wingq.select import Learner, find_candidates, select
+    from wingq.select import find_candidates, select
     from wingq.vocab import build_known_lemmas
 
+    if args.ranker != "gemini" and (args.level or args.notes):
+        sys.exit("--level and --notes only work with --ranker gemini")
     models = resolve_models(args.model, env)
     paths = Paths.default()
     try:
         known = build_known_lemmas(json.loads((paths.data / "known_words.json").read_text()))
     except FileNotFoundError:
         sys.exit("no vocabulary yet: run `wingq vocab` first")
-    client = _gemini_client(env)
     checkpoint.prune(paths.cache, CHECKPOINT_MAX_AGE_DAYS, time.time())
     video = checkpoint.load(paths.cache, parse_video_id(args.url))
     if video:
         with _step("Using saved captions") as step:
             step.done(f"{len(video.sentences)} sentences")
     else:
-        video = _process_video(args.url, client, models)
+        video = _process_video(args.url, env, models)
         checkpoint.save(paths.cache, video)
-    sentences = video.sentences
-    candidates = find_candidates(sentences, known)
-    learner = Learner(resolve_level(args.level, len(known)), args.notes)
-    ranker = GeminiRanker(client, models)
-    with _step(f"Ranking {len(candidates)} candidates with {models[0]}") as step:
-        picks = select(sentences, candidates, learner, ranker, target=args.target)
-        used = via(models, ranker.used_model) if ranker.used_model else ""
-        step.done(f"{len(picks)} picks{used}")
+    candidates = find_candidates(video.sentences, known)
+    if args.ranker == "gemini":
+        picks = _rank_with_gemini(args, env, models, video.sentences, candidates, len(known))
+    else:
+        from wingq.scorer import FrequencyRanker, zipf_lookup
+
+        with _step(f"Ranking {len(candidates)} candidates") as step:
+            picks = select(candidates, FrequencyRanker(zipf_lookup()), target=args.target)
+            step.done(f"{len(picks)} picks")
     print()
     print(format_picks(picks, color=sys.stdout.isatty()))
     if picks and not args.no_export:
@@ -190,7 +197,21 @@ def _lesson(args, env):
         checkpoint.delete(paths.cache, video.video_id)  # done: a rerun would only duplicate the lesson
 
 
-def _process_video(url, client, models):
+def _rank_with_gemini(args, env, models, sentences, candidates, known_words):
+    from wingq.gemini import GeminiRanker
+    from wingq.rank_prompt import Learner
+    from wingq.select import select
+
+    learner = Learner(resolve_level(args.level, known_words), args.notes)
+    ranker = GeminiRanker(_gemini_client(env), models, sentences, learner, args.target)
+    with _step(f"Ranking {len(candidates)} candidates with {models[0]}") as step:
+        picks = select(candidates, ranker, target=args.target)
+        used = via(models, ranker.used_model) if ranker.used_model else ""
+        step.done(f"{len(picks)} picks{used}")
+    return picks
+
+
+def _process_video(url, env, models):
     """Fetch the captions and turn them into clean sentences (the slow part, checkpointed)."""
     from wingq.captions import fetch_transcript, video_title
     from wingq.checkpoint import Video
@@ -201,11 +222,11 @@ def _process_video(url, client, models):
         transcript = fetch_transcript(url)
         title = video_title(transcript.video_id, _get_json)
         step.done("auto-generated" if transcript.is_generated else "manual")
-    cleaner = GeminiCleaner(client, models)
+    cleaner = GeminiCleaner(_gemini_client(env), models) if transcript.is_generated else None  # needs a key
     label = f"Cleaning auto-generated captions with {models[0]}" if transcript.is_generated else "Splitting sentences"
     with _step(label) as step:
         sentences = transcript_sentences(transcript, cleaner)
-        used = via(models, cleaner.used_model) if cleaner.used_model else ""
+        used = via(models, cleaner.used_model) if cleaner and cleaner.used_model else ""
         step.done(f"{len(sentences)} sentences{used}")
     return Video(transcript.video_id, title, transcript.is_generated, sentences)
 

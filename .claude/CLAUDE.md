@@ -6,7 +6,8 @@ the user's known vocabulary.
 
 Pipeline: captions → sentences (manual: `split_sentences`; auto-generated:
 `segment_generated`, then `clean.clean` via LLM) → tokenize (Sudachi) → score vs known
-words → select i+1 sentences (LLM ranks) → export to LingQ. The sentences (after
+words → select i+1 sentences (a `select.Ranker`: `scorer.FrequencyRanker` by default,
+`gemini.GeminiRanker` with `--ranker gemini`) → export to LingQ. The sentences (after
 cleanup) are checkpointed per video in `~/.cache/wingq/` (`checkpoint.py`), so a rerun
 skips fetching and cleaning. No report: the user
 decided against one (2026-10-22).
@@ -44,8 +45,9 @@ decided against one (2026-10-22).
   entry point: keep its command handlers thin glue over tested functions.
 - Type hints on public functions. Small, pure functions where possible; I/O at the edges.
 - Deterministic work (tokenizing, lemmatizing, counting unknowns) is plain code.
-  The LLM only does judgment: cleanup and usefulness ranking (ids only, no
-  explanations: the output is just the lesson's sentences).
+  The LLM only does judgment: cleanup and, on request, usefulness ranking (ids only,
+  no explanations: the output is just the lesson's sentences). Default ranking is plain
+  code too, for speed and reliability.
 - Words are compared by Sudachi normalized form (`Token.norm`: ひとり/１人 → 一人),
   never surface form, and displayed by dictionary form (`Token.lemma`). LingQ stores
   surface forms, so normalize on the way in.
@@ -62,9 +64,10 @@ decided against one (2026-10-22).
 - The known-words list contains stray English words; ignore non-Japanese entries.
 
 ### LLM
-- Judgment steps go through small interfaces (e.g. `select.Ranker`) so the core stays
-  provider-agnostic and testable with fakes. Adapters live in their own module
-  (`gemini.py`).
+- Judgment steps go through small interfaces (e.g. `select.Ranker`, which takes only
+  the candidates) so the core stays provider-agnostic and testable with fakes. What an
+  implementation needs beyond that goes in its constructor; only `cli.py` picks concrete
+  ones. Adapters live in their own module (`gemini.py`).
 - Provider is Gemini (free tier), not Claude: the user's Claude Pro plan has no API access.
 
 ### Secrets and data

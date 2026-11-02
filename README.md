@@ -6,19 +6,20 @@ lesson instead of a full transcript.
 Working through a full transcript in LingQ takes several times longer than the video,
 and much of it is either already familiar or too hard to be useful. wingq keeps only
 the sentences worth your time: the ones with just one or two words you don't know yet
-(*i+1* sentences), ranked by an LLM for how useful and reusable they are.
+(*i+1* sentences), ranked by how common and reusable those words are.
 
 ```
-captions → sentences → score against your LingQ vocabulary → i+1 candidates → LLM picks the best → LingQ lesson
+captions → sentences → score against your LingQ vocabulary → i+1 candidates → rank → LingQ lesson
 ```
 
 - **Your vocabulary comes from LingQ.** Your known words are downloaded and
   normalized with [Sudachi](https://github.com/WorksApplications/sudachi.rs), so
   conjugations (行きました → 行く) and spelling variants (ひとり / １人 → 一人) count
   as the same word.
-- **Deterministic work is plain code.** Tokenizing, matching and counting unknown words
-  never go through the LLM. The LLM (Gemini) only judges which candidates are most
-  worth studying.
+- **Ranking is instant by default.** Sentences are ranked by word frequency, preferring
+  one common new word per sentence and covering different words. Proper nouns, fragments
+  and very short or long sentences are left out. `--ranker gemini` asks Gemini to judge
+  instead: its sentences tend to be more complete, but it takes minutes.
 - **Manual or auto-generated captions.** Manual captions are used as they are. For
   videos with only YouTube's automatic captions, the chunks are joined into sentences
   and Gemini fixes misheard words (ブド畑 → ブドウ畑) before scoring. That takes one
@@ -29,8 +30,9 @@ captions → sentences → score against your LingQ vocabulary → i+1 candidate
 
 ```
 $ wingq lesson https://www.youtube.com/watch?v=6URuecMTWxU
-Fetching captions… 217 sentences, 107 candidates (1s)
-Ranking with gemini-3.8-flash… 30 picks (42s)
+Fetching captions… manual (1s)
+Splitting sentences… 217 sentences
+Ranking 107 candidates… 30 picks
 
 12:11  果物を育てるのは、本当に大変です
 
@@ -58,7 +60,7 @@ wingq setup
 | Key | Where to get it |
 |---|---|
 | `LINGQ_API_KEY` | https://www.lingq.com/accounts/apikey/ |
-| `GEMINI_API_KEY` | https://aistudio.google.com/apikey (free tier works) |
+| `GEMINI_API_KEY` | https://aistudio.google.com/apikey (free tier works). Used for auto-generated captions and `--ranker gemini` |
 
 Update to the latest version with `pipx upgrade wingq`.
 
@@ -110,7 +112,7 @@ wingq models
 ### `wingq lesson <url>`
 
 Fetch the video's captions, find the i+1 sentences for your vocabulary, and print the
-ones the LLM picks, in video order, with timestamps and the new words highlighted.
+best ones, in video order, with timestamps and the new words highlighted.
 The picked sentences are then imported into LingQ as a private lesson titled
 `<video title> | wingq`, in your `wingq` course (created on first use), and the
 lesson's link is printed.
@@ -118,15 +120,16 @@ lesson's link is printed.
 ```bash
 wingq lesson https://www.youtube.com/watch?v=6URuecMTWxU
 wingq lesson https://youtu.be/6URuecMTWxU --target 15
-wingq lesson <url> --model gemini-3.8-flash --level "Beginner 2" --notes "I like cooking videos"
+wingq lesson <url> --ranker gemini --model gemini-3.8-flash --level "Beginner 2" --notes "I like cooking videos"
 ```
 
 | Option | Default | |
 |---|---|---|
 | `--target N` | `30` | Maximum number of sentences to pick |
 | `--model NAME` | `GEMINI_MODEL`, else the fallback list | Gemini model for cleanup and ranking |
-| `--level LEVEL` | your known-word count | Your level, for the LLM |
-| `--notes TEXT` | none | Anything else the LLM should know about you |
+| `--ranker NAME` | `scorer` | `scorer` (instant, by word frequency) or `gemini` |
+| `--level LEVEL` | your known-word count | With `--ranker gemini`: your level |
+| `--notes TEXT` | none | With `--ranker gemini`: anything else it should know about you |
 | `--no-export` | off | Only print the picks; don't create a LingQ lesson |
 
 Accepts `watch?v=`, `youtu.be`, `/shorts/` and `/embed/` URLs, or a bare video id.

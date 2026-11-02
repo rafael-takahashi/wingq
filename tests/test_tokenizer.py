@@ -31,3 +31,8 @@ def test_tokenize_gives_normalized_form_of_kana_spelling():
 
 def test_digit_width_variants_share_a_normalized_form():
     assert tokenize("１人")[0].norm == tokenize("一人")[0].norm
+
+
+def test_tokens_say_when_a_noun_is_a_proper_noun():
+    assert tokenize("岐阜県")[0].pos_detail == "固有名詞"
+    assert tokenize("犬")[0].pos_detail != "固有名詞"
