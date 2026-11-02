@@ -1,8 +1,11 @@
+import email.message
+import io
 import urllib.error
 from urllib.parse import parse_qs
 
 import pytest
 
+from wingq import lingq
 from wingq.lingq import (
     API,
     LingQError,
@@ -133,3 +136,62 @@ def test_redirect_error_says_the_request_was_not_followed():
     redirect = urllib.error.HTTPError("https://x", 302, "Found", {"Location": "http://elsewhere.example/"}, None)
     error = lingq_error(redirect)
     assert "redirect" in str(error) and "elsewhere.example" in str(error)
+
+
+# network failures: every call has a limit, and fails with one line
+
+
+class FakeOpen:
+    """Stands in for `lingq._open`: raises `error`, or answers with an empty page."""
+
+    def __init__(self, error=None):
+        self.error, self.timeouts = error, []
+
+    def __call__(self, request, timeout=None):
+        self.timeouts.append(timeout)
+        if self.error:
+            raise self.error
+        return io.BytesIO(b'{"results": [], "next": null}')
+
+
+def test_lingq_requests_have_a_time_limit(monkeypatch):
+    # Regression: a dead connection would wait forever, like Gemini's ranking did for 100 minutes
+    fake = FakeOpen()
+    monkeypatch.setattr(lingq, "_open", fake)
+    monkeypatch.setattr(lingq.time, "sleep", lambda _: None)
+    lingq.http_get_page("key")("https://www.lingq.com/api/x")
+    lingq.http_post_form("key")("https://www.lingq.com/api/x", {"a": "b"})
+    assert fake.timeouts == [lingq.TIMEOUT] * 2 and lingq.TIMEOUT >= 30
+
+
+@pytest.mark.parametrize("error", [TimeoutError("timed out"), urllib.error.URLError(TimeoutError("timed out"))])
+def test_timeouts_say_lingq_did_not_answer(monkeypatch, error):
+    # Regression: a timeout while reading isn't a URLError, so it escaped as a traceback
+    monkeypatch.setattr(lingq, "_open", FakeOpen(error))
+    with pytest.raises(lingq.LingQError) as e:
+        lingq.http_get_page("key")("https://www.lingq.com/api/x")
+    assert f"no answer from LingQ in {lingq.TIMEOUT}s" in str(e.value)
+
+
+def test_a_reset_connection_says_lingq_is_unreachable(monkeypatch):
+    # Regression: same traceback for a connection dropped while reading
+    monkeypatch.setattr(lingq, "_open", FakeOpen(ConnectionResetError("Connection reset by peer")))
+    with pytest.raises(lingq.LingQError) as e:
+        lingq.http_get_page("key")("https://www.lingq.com/api/x")
+    assert "can't reach LingQ" in str(e.value)
+
+
+def test_a_post_cut_off_by_the_network_warns_it_may_have_gone_through(monkeypatch):
+    # LingQ may have created the lesson before the connection died
+    monkeypatch.setattr(lingq, "_open", FakeOpen(TimeoutError("timed out")))
+    with pytest.raises(lingq.LingQError) as e:
+        lingq.http_post_form("key")("https://www.lingq.com/api/x", {"a": "b"})
+    assert "may have gone through" in str(e.value)
+
+
+def test_a_rejected_post_does_not_warn_it_may_have_gone_through(monkeypatch):
+    error = urllib.error.HTTPError("https://x", 403, "Forbidden", email.message.Message(), None)
+    monkeypatch.setattr(lingq, "_open", FakeOpen(error))
+    with pytest.raises(lingq.LingQError) as e:
+        lingq.http_post_form("key")("https://www.lingq.com/api/x", {"a": "b"})
+    assert "may have gone through" not in str(e.value)

@@ -241,7 +241,7 @@ def _export(title, text, env):
         try:
             lesson_id = lingq.export_lesson(title, text, "ja", lingq.http_get_page(key), lingq.http_post_form(key))
         except lingq.LingQError as e:
-            sys.exit(f"wingq: export failed, the picks above are not in LingQ: {e}")
+            sys.exit(f"wingq: export failed: {e}")
         step.done("done")
     print(f"LingQ lesson: {lingq.lesson_url('ja', lesson_id)}")
 

@@ -10,6 +10,8 @@ from collections.abc import Callable
 API = "https://www.lingq.com/api"
 # The default Python-urllib User-Agent gets a 403
 _USER_AGENT = "Mozilla/5.0 wingq"
+# urllib has one limit, for connecting and for each read. Calls normally take seconds.
+TIMEOUT = 60
 
 
 class LingQError(Exception):
@@ -26,7 +28,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 _open = urllib.request.build_opener(NoRedirect).open
 
 
-def lingq_error(e: urllib.error.URLError) -> LingQError:
+def lingq_error(e: OSError) -> LingQError:
     """A one-line LingQError for a failed request."""
     if isinstance(e, urllib.error.HTTPError):
         if 300 <= e.code < 400:
@@ -34,7 +36,11 @@ def lingq_error(e: urllib.error.URLError) -> LingQError:
         if e.code in (401, 403):
             return LingQError(f"LingQ rejected the request ({e.code}): check LINGQ_API_KEY in .env")
         return LingQError(f"LingQ answered {e.code} {e.reason} for {e.url}")
-    return LingQError(f"can't reach LingQ: {e.reason}")
+    # Failing to connect is a URLError; failing while reading is a plain OSError
+    reason = e.reason if isinstance(e, urllib.error.URLError) else e
+    if isinstance(reason, TimeoutError):
+        return LingQError(f"no answer from LingQ in {TIMEOUT}s")
+    return LingQError(f"can't reach LingQ: {reason}")
 
 
 def build_request(url: str, key: str, form: dict | None = None) -> urllib.request.Request:
@@ -69,9 +75,9 @@ def known_words_from(results: list[dict]) -> list[str]:
 def http_get_page(key: str) -> Callable[[str], dict]:
     def get_page(url: str) -> dict:
         try:
-            with _open(build_request(url, key)) as resp:
+            with _open(build_request(url, key), timeout=TIMEOUT) as resp:
                 page = json.load(resp)
-        except urllib.error.URLError as e:
+        except OSError as e:
             raise lingq_error(e) from e
         time.sleep(0.2)  # be polite to the API
         return page
@@ -82,10 +88,12 @@ def http_get_page(key: str) -> Callable[[str], dict]:
 def http_post_form(key: str) -> Callable[[str, dict], dict]:
     def post(url: str, form: dict) -> dict:
         try:
-            with _open(build_request(url, key, form)) as resp:
+            with _open(build_request(url, key, form), timeout=TIMEOUT) as resp:
                 return json.load(resp)
-        except urllib.error.URLError as e:
+        except urllib.error.HTTPError as e:
             raise lingq_error(e) from e
+        except OSError as e:
+            raise LingQError(f"{lingq_error(e)}. It may have gone through: check LingQ before rerunning") from e
 
     return post
 
