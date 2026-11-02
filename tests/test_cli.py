@@ -311,3 +311,21 @@ def test_a_clipboard_failure_is_one_line(home, monkeypatch):
     with pytest.raises(SystemExit) as e:
         main(["lesson", "--no-export"])
     assert "wl-paste" in str(e.value)
+
+
+# bookmarklet
+
+
+def test_bookmarklet_opens_the_install_page_in_the_browser(home, monkeypatch):
+    opened = []
+    monkeypatch.setattr("webbrowser.open", lambda url: opened.append(url) or True)
+    main(["bookmarklet"])
+    page = home / "CACHE" / "wingq" / "bookmarklet.html"
+    assert opened == [page.as_uri()]
+    assert "javascript:" in page.read_text()
+
+
+def test_bookmarklet_says_where_the_page_is_when_no_browser_opens(home, monkeypatch, capsys):
+    monkeypatch.setattr("webbrowser.open", lambda url: False)
+    main(["bookmarklet"])
+    assert "bookmarklet.html" in capsys.readouterr().out

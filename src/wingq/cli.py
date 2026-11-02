@@ -34,6 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     commands.add_parser("models", help="list Gemini models available to your key")
 
+    commands.add_parser("bookmarklet", help="open a page to install the browser bookmark that copies transcripts")
+
     lesson = commands.add_parser("lesson", help="pick the most useful sentences from a video")
     lesson.add_argument("url", nargs="?", help="video URL (default: read a transcript or URL from the clipboard)")
     lesson.add_argument("--model", help=f"Gemini model (default: GEMINI_MODEL, else {', then '.join(DEFAULT_MODELS)})")
@@ -155,6 +157,20 @@ def _models(args, env):
     for m in client.models.list():
         if "generateContent" in (m.supported_actions or []):
             print(m.name.removeprefix("models/"))
+
+
+def _bookmarklet(args, env):
+    import webbrowser
+
+    from wingq.bookmarklet import install_page
+
+    cache = Paths.default().cache
+    cache.mkdir(parents=True, exist_ok=True)
+    page = cache / "bookmarklet.html"
+    page.write_text(install_page(), encoding="utf-8")
+    print(f"install page: {page}")
+    if not webbrowser.open(page.as_uri()):
+        print("couldn't open a browser: open that file in Firefox")
 
 
 def _lesson(args, env):
@@ -300,6 +316,13 @@ def main(argv: list[str] | None = None) -> None:
     from wingq.lingq import LingQError
 
     try:
-        {"setup": _setup, "vocab": _vocab, "models": _models, "lesson": _lesson}[args.command](args, os.environ)
+        handlers = {
+            "setup": _setup,
+            "vocab": _vocab,
+            "models": _models,
+            "bookmarklet": _bookmarklet,
+            "lesson": _lesson,
+        }
+        handlers[args.command](args, os.environ)
     except (CaptionsError, ClipboardError, GeminiError, LingQError) as e:
         sys.exit(f"wingq: {e}")

@@ -123,7 +123,7 @@ def looks_copied(text: str) -> bool:
 
 
 def parse_copied(text: str) -> tuple[Transcript, str]:
-    """The transcript and title in what the bookmarklet copied (see bookmarklet.txt).
+    """The transcript and title in what the bookmarklet copied (see bookmarklet.py).
 
     The bookmarklet reports `generated` as null when the page doesn't show the caption
     type; those are treated as auto-generated, as cleanup is harmless to good captions.

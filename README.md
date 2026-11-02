@@ -109,6 +109,15 @@ The progress line says when a fallback answered, e.g. `30 picks via gemini-3.7-f
 wingq models
 ```
 
+### `wingq bookmarklet`
+
+Open a page to install the browser bookmark that copies a video's transcript, for when
+YouTube blocks the fetch (see below).
+
+```bash
+wingq bookmarklet
+```
+
 ### `wingq lesson [url]`
 
 Fetch the video's captions, find the i+1 sentences for your vocabulary, and print the
@@ -140,8 +149,8 @@ YouTube sometimes refuses caption requests from scripts (`YouTube is blocking re
 from your IP`), though the same captions still show in your browser. A bookmark can copy
 them from there:
 
-1. In Firefox, add a bookmark with the single line in [`bookmarklet.txt`](bookmarklet.txt)
-   as its URL, and name it `wingq`.
+1. Run `wingq bookmarklet` once. It opens a page in your browser; drag the `wingq` button
+   from there onto your bookmarks bar.
 2. On the video's page, click the bookmark. It opens the transcript, switches it to
    Japanese if needed and copies it.
 3. Run `wingq lesson` with no URL. It reads the clipboard, using `wl-paste` (Wayland).

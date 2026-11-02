@@ -4,7 +4,7 @@ Personal tool for studying Japanese YouTube videos with LingQ. Instead of import
 the full transcript, a pipeline turns captions into a short curated lesson, tuned to
 the user's known vocabulary.
 
-Pipeline: captions (fetched, or copied from the browser by `bookmarklet.txt` when YouTube
+Pipeline: captions (fetched, or copied from the browser by a bookmark (`wingq bookmarklet`) when YouTube
 blocks the fetch) → sentences (manual: `split_sentences`; auto-generated:
 `segment_generated`, then `clean.clean` via LLM) → tokenize (Sudachi) → score vs known
 words → select i+1 sentences (a `select.Ranker`: `scorer.FrequencyRanker` by default,
@@ -83,7 +83,7 @@ decided against one (2026-10-22).
   `wingq setup`, mode 600), plus an optional `GEMINI_MODEL` override. Vocabulary lives in
   `~/.local/share/wingq/`. Paths come from `config.Paths` (platformdirs).
 - Commands: `wingq setup` (save keys), `wingq vocab` (refresh vocabulary from LingQ),
-  `wingq models`, `wingq lesson [url]` (no URL: reads the clipboard).
+  `wingq models`, `wingq bookmarklet`, `wingq lesson [url]` (no URL: reads the clipboard).
   Users install with `pipx install git+https://github.com/rafael-takahashi/wingq`; for
   development, `pip install -e ".[dev]"` in `.venv`.
 

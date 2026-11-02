@@ -24,6 +24,9 @@ wingq = "wingq.cli:main"
 [project.optional-dependencies]
 dev = ["pytest", "ruff==0.17.3", "mypy==2.4.1"]
 
+[tool.setuptools.package-data]
+wingq = ["bookmarklet.txt"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
