@@ -22,9 +22,27 @@ class GeminiError(Exception):
     pass
 
 
+# Connecting takes milliseconds, but each of a host's addresses is tried in turn: with
+# broken IPv6 and no limit, every IPv6 address waited ~2 minutes. Answers have no limit:
+# a long cleanup can take minutes.
+CONNECT_TIMEOUT = 5
+
+
+class _ConnectTimeoutClient(httpx.Client):
+    """The SDK passes timeout=None on every request; keep a connect limit anyway."""
+
+    def build_request(self, *args, **kwargs) -> httpx.Request:  # type: ignore[override]
+        if kwargs.get("timeout") is None:
+            kwargs["timeout"] = httpx.Timeout(None, connect=CONNECT_TIMEOUT)
+        return super().build_request(*args, **kwargs)
+
+
 def http_options() -> types.HttpOptions:
     """Retry overloads and rate limits with exponential backoff (the SDK never retries by default)."""
-    return types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=5))
+    return types.HttpOptions(
+        retry_options=types.HttpRetryOptions(attempts=5),
+        httpx_client=_ConnectTimeoutClient(follow_redirects=True),  # the SDK's own client follows them
+    )
 
 
 class _Unavailable(GeminiError):

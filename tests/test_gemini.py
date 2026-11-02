@@ -157,3 +157,20 @@ def test_lost_connection_raises_gemini_error():
         GeminiRanker(client, models=["a", "b"])("prompt")
     assert "can't reach Gemini" in str(e.value)
     assert client.models.calls == ["a"]  # another model is just as unreachable
+
+
+# connecting: with broken IPv6, each address waited ~2 minutes for the system's limit
+
+
+def test_gemini_requests_give_up_connecting_after_a_few_seconds():
+    # Regression: cleanup hung for 10+ minutes in SYN-SENT to an IPv6 address
+    client = http_options().httpx_client
+    # the SDK passes timeout=None on every request, which would disable a client default
+    request = client.build_request("POST", "https://generativelanguage.googleapis.com/x", timeout=None)
+    assert 3 <= request.extensions["timeout"]["connect"] <= 10
+
+
+def test_gemini_answers_may_take_as_long_as_they_need():
+    client = http_options().httpx_client
+    request = client.build_request("POST", "https://generativelanguage.googleapis.com/x", timeout=None)
+    assert request.extensions["timeout"]["read"] is None
