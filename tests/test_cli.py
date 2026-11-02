@@ -209,3 +209,105 @@ def test_ranking_with_gemini_needs_a_gemini_key(home, monkeypatch):
     with pytest.raises(SystemExit) as e:
         main(["lesson", VIDEO_ID, "--no-export", "--ranker", "gemini"])
     assert "GEMINI_API_KEY" in str(e.value)
+
+
+# a transcript copied by the bookmarklet instead of a fetch
+
+
+def copied(generated=False):
+    return json.dumps(
+        {"video_id": VIDEO_ID, "title": "尾道", "generated": generated, "captions": [["0:03", "公園で犬を見ました。"]]},
+        ensure_ascii=False,
+    )
+
+
+def on_clipboard(monkeypatch, text):
+    monkeypatch.setattr("wingq.clipboard.read_clipboard", lambda: text)
+
+
+def no_fetching(monkeypatch):
+    def fetch(url):
+        raise AssertionError("should not fetch")
+
+    monkeypatch.setattr("wingq.captions.fetch_transcript", fetch)
+
+
+def test_lesson_without_a_url_uses_the_transcript_on_the_clipboard(home, monkeypatch, capsys):
+    no_fetching(monkeypatch)
+    on_clipboard(monkeypatch, copied())
+    main(["lesson", "--no-export"])
+    assert "公園で犬を見ました。" in capsys.readouterr().out
+
+
+def test_a_copied_transcript_needs_no_request_for_the_title(home, monkeypatch):
+    def get_json(url):
+        raise AssertionError("should not ask YouTube")
+
+    monkeypatch.setattr("wingq.cli._get_json", get_json)
+    no_fetching(monkeypatch)
+    on_clipboard(monkeypatch, copied())
+    main(["lesson", "--no-export"])
+
+
+def test_a_copied_transcript_is_checkpointed(home, monkeypatch):
+    no_fetching(monkeypatch)
+    on_clipboard(monkeypatch, copied())
+    main(["lesson", "--no-export"])
+    assert json.loads((home / "CACHE" / "wingq" / f"{VIDEO_ID}.json").read_text())["title"] == "尾道"
+
+
+def test_a_copied_transcript_exports_under_its_own_title(home, monkeypatch):
+    exported = []
+    monkeypatch.setattr("wingq.cli._export", lambda title, text, env: exported.append(title))
+    no_fetching(monkeypatch)
+    on_clipboard(monkeypatch, copied())
+    main(["lesson"])
+    assert exported == ["尾道 | wingq"]
+
+
+def test_auto_generated_copied_captions_still_need_a_gemini_key(home, monkeypatch):
+    on_clipboard(monkeypatch, copied(generated=True))
+    with pytest.raises(SystemExit) as e:
+        main(["lesson", "--no-export"])
+    assert "GEMINI_API_KEY" in str(e.value)
+
+
+def test_lesson_without_a_url_also_takes_a_url_from_the_clipboard(home, monkeypatch, capsys):
+    fetching(monkeypatch, is_generated=False)
+    on_clipboard(monkeypatch, f"https://youtu.be/{VIDEO_ID}\n")
+    main(["lesson", "--no-export"])
+    assert "公園で犬を見ました。" in capsys.readouterr().out
+
+
+def test_a_transcript_passed_as_the_argument_is_recognized(home, monkeypatch, capsys):
+    no_fetching(monkeypatch)
+    main(["lesson", copied(), "--no-export"])
+    assert "公園で犬を見ました。" in capsys.readouterr().out
+
+
+def test_unusable_clipboard_text_is_not_echoed(home, monkeypatch):
+    # Whatever was last copied could be private, and wingq must not print it
+    on_clipboard(monkeypatch, "my private password")
+    with pytest.raises(SystemExit) as e:
+        main(["lesson", "--no-export"])
+    assert "clipboard" in str(e.value)
+    assert "password" not in str(e.value)
+
+
+def test_an_empty_clipboard_says_so(home, monkeypatch):
+    on_clipboard(monkeypatch, "")
+    with pytest.raises(SystemExit) as e:
+        main(["lesson", "--no-export"])
+    assert "clipboard" in str(e.value)
+
+
+def test_a_clipboard_failure_is_one_line(home, monkeypatch):
+    from wingq.clipboard import ClipboardError
+
+    def fails():
+        raise ClipboardError("can't read the clipboard: wl-paste is not installed")
+
+    monkeypatch.setattr("wingq.clipboard.read_clipboard", fails)
+    with pytest.raises(SystemExit) as e:
+        main(["lesson", "--no-export"])
+    assert "wl-paste" in str(e.value)

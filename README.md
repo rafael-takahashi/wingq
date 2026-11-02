@@ -109,7 +109,7 @@ The progress line says when a fallback answered, e.g. `30 picks via gemini-3.7-f
 wingq models
 ```
 
-### `wingq lesson <url>`
+### `wingq lesson [url]`
 
 Fetch the video's captions, find the i+1 sentences for your vocabulary, and print the
 best ones, in video order, with timestamps and the new words highlighted.
@@ -133,6 +133,21 @@ wingq lesson <url> --ranker gemini --model gemini-3.8-flash --level "Beginner 2"
 | `--no-export` | off | Only print the picks; don't create a LingQ lesson |
 
 Accepts `watch?v=`, `youtu.be`, `/shorts/` and `/embed/` URLs, or a bare video id.
+
+#### When YouTube blocks the fetch
+
+YouTube sometimes refuses caption requests from scripts (`YouTube is blocking requests
+from your IP`), though the same captions still show in your browser. A bookmark can copy
+them from there:
+
+1. In Firefox, add a bookmark with the single line in [`bookmarklet.txt`](bookmarklet.txt)
+   as its URL, and name it `wingq`.
+2. On the video's page, click the bookmark. It opens the transcript, switches it to
+   Japanese if needed and copies it.
+3. Run `wingq lesson` with no URL. It reads the clipboard, using `wl-paste` (Wayland).
+
+If the bookmark can't tell the caption type, the captions are treated as auto-generated
+and cleaned up with Gemini.
 
 ## Development
 

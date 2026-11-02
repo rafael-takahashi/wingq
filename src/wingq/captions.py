@@ -1,5 +1,6 @@
 """Fetch Japanese captions and the title of a YouTube video."""
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -9,6 +10,7 @@ import requests
 from youtube_transcript_api import CouldNotRetrieveTranscript, NoTranscriptFound, YouTubeTranscriptApi
 
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+_TIMESTAMP = re.compile(r"\d+(:\d{2}){1,2}")
 
 
 # A fetch normally takes about a second; without limits a dead connection (e.g. broken
@@ -113,3 +115,38 @@ def video_title(video_id: str, get_json: Callable[[str], dict]) -> str:
         return get_json(url)["title"]
     except OSError, ValueError, KeyError:  # HTTP and network errors are OSErrors
         return video_id
+
+
+def looks_copied(text: str) -> bool:
+    """Whether `text` is meant as a copied transcript, not a URL or a video id."""
+    return text.lstrip().startswith("{")
+
+
+def parse_copied(text: str) -> tuple[Transcript, str]:
+    """The transcript and title in what the bookmarklet copied (see bookmarklet.txt).
+
+    The bookmarklet reports `generated` as null when the page doesn't show the caption
+    type; those are treated as auto-generated, as cleanup is harmless to good captions.
+    """
+    try:
+        data = json.loads(text)
+        video_id = data["video_id"]
+        rows = [(_seconds(stamp), line) for stamp, line in data["captions"]]
+        if not rows or not all(isinstance(line, str) for _, line in rows):
+            raise ValueError
+    except ValueError, KeyError, TypeError:
+        raise CaptionsError("the copied transcript is damaged: click the wingq bookmark again") from None
+    video_id = parse_video_id(str(video_id))
+    ends = [start for start, _ in rows[1:]] + [rows[-1][0]]
+    captions = [Caption(line, start, end - start) for (start, line), end in zip(rows, ends, strict=True)]
+    return Transcript(video_id, captions, data.get("generated") is not False), str(data.get("title") or video_id)
+
+
+def _seconds(stamp: str) -> float:
+    """Seconds in a timestamp like 1:16 or 1:02:03."""
+    if not _TIMESTAMP.fullmatch(stamp):
+        raise ValueError(stamp)
+    seconds = 0
+    for part in stamp.split(":"):
+        seconds = seconds * 60 + int(part)
+    return float(seconds)

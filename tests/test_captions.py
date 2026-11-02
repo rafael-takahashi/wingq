@@ -1,3 +1,4 @@
+import json
 import urllib.error
 
 import pytest
@@ -12,6 +13,7 @@ from wingq.captions import (
     CaptionsError,
     CaptionsNotFound,
     fetch_transcript,
+    parse_copied,
     parse_video_id,
     video_title,
     youtube_session,
@@ -200,3 +202,68 @@ def test_video_title_falls_back_to_the_video_id_when_youtube_refuses():
         raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
 
     assert video_title(VID, get_json) == VID
+
+
+# transcripts copied by the bookmarklet
+
+
+def copied(**overrides):
+    fields = {"video_id": VID, "title": "尾道", "generated": False, "captions": [["0:03", "こんにちは"]]}
+    return json.dumps(fields | overrides, ensure_ascii=False)
+
+
+def test_a_copied_transcript_carries_its_video_and_title():
+    transcript, title = parse_copied(copied())
+    assert transcript.video_id == VID
+    assert title == "尾道"
+
+
+def test_a_copied_transcript_keeps_its_caption_type():
+    assert parse_copied(copied(generated=True))[0].is_generated is True
+    assert parse_copied(copied(generated=False))[0].is_generated is False
+
+
+def test_a_copied_transcript_of_unknown_type_is_treated_as_auto_generated():
+    # The bookmarklet can't tell when the panel has no language menu; cleanup is the safe side
+    assert parse_copied(copied(generated=None))[0].is_generated is True
+
+
+@pytest.mark.parametrize(
+    ("stamp", "seconds"),
+    [("0:03", 3.0), ("1:16", 76.0), ("19:40", 1180.0), ("1:02:03", 3723.0)],
+)
+def test_a_copied_timestamp_becomes_seconds(stamp, seconds):
+    transcript, _ = parse_copied(copied(captions=[[stamp, "こんにちは"]]))
+    assert transcript.captions[0].start == seconds
+
+
+def test_a_copied_caption_lasts_until_the_next_one():
+    transcript, _ = parse_copied(copied(captions=[["0:03", "一"], ["0:05", "二"]]))
+    assert transcript.captions == [Caption("一", 3.0, 2.0), Caption("二", 5.0, 0.0)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"video_id": "cut off',
+        copied(captions=[]),
+        copied(captions=[["soon", "こんにちは"]]),
+        copied(captions=[["0:03"]]),
+        copied(captions="こんにちは"),
+        '{"title": "no video"}',
+        "[]",
+    ],
+)
+def test_a_damaged_copied_transcript_is_refused(text):
+    with pytest.raises(CaptionsError, match="transcript"):
+        parse_copied(text)
+
+
+def test_a_copied_video_id_that_could_escape_the_cache_is_refused():
+    # The id names the checkpoint file
+    with pytest.raises(CaptionsError):
+        parse_copied(copied(video_id="../../secrets"))
+
+
+def test_a_copied_transcript_without_a_title_is_named_after_its_video():
+    assert parse_copied(copied(title=""))[1] == VID

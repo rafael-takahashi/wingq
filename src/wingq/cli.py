@@ -35,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("models", help="list Gemini models available to your key")
 
     lesson = commands.add_parser("lesson", help="pick the most useful sentences from a video")
-    lesson.add_argument("url")
+    lesson.add_argument("url", nargs="?", help="video URL (default: read a transcript or URL from the clipboard)")
     lesson.add_argument("--model", help=f"Gemini model (default: GEMINI_MODEL, else {', then '.join(DEFAULT_MODELS)})")
     lesson.add_argument("--target", type=int, default=30, help="max sentences to pick")
     lesson.add_argument(
@@ -161,7 +161,7 @@ def _lesson(args, env):
     import time
 
     from wingq import checkpoint
-    from wingq.captions import parse_video_id
+    from wingq.captions import looks_copied, parse_copied, parse_video_id
     from wingq.select import find_candidates, select
     from wingq.vocab import build_known_lemmas
 
@@ -173,13 +173,17 @@ def _lesson(args, env):
         known = build_known_lemmas(json.loads((paths.data / "known_words.json").read_text()))
     except FileNotFoundError:
         sys.exit("no vocabulary yet: run `wingq vocab` first")
+    source = args.url or _from_clipboard()
+    copied = parse_copied(source) if looks_copied(source) else None
+    video_id = copied[0].video_id if copied else parse_video_id(source)
     checkpoint.prune(paths.cache, CHECKPOINT_MAX_AGE_DAYS, time.time())
-    video = checkpoint.load(paths.cache, parse_video_id(args.url))
+    video = checkpoint.load(paths.cache, video_id)
     if video:
         with _step("Using saved captions") as step:
             step.done(f"{len(video.sentences)} sentences")
     else:
-        video = _process_video(args.url, env, models)
+        transcript, title = copied or _fetch(source)
+        video = _process_video(transcript, title, env, models)
         checkpoint.save(paths.cache, video)
     candidates = find_candidates(video.sentences, known)
     if args.ranker == "gemini":
@@ -211,17 +215,35 @@ def _rank_with_gemini(args, env, models, sentences, candidates, known_words):
     return picks
 
 
-def _process_video(url, env, models):
-    """Fetch the captions and turn them into clean sentences (the slow part, checkpointed)."""
+def _from_clipboard():
+    from wingq.captions import InvalidVideoUrl, looks_copied, parse_video_id
+    from wingq.clipboard import read_clipboard
+
+    text = read_clipboard().strip()
+    if not looks_copied(text):
+        try:
+            parse_video_id(text)
+        except InvalidVideoUrl:  # its message would print the clipboard, which could be private
+            sys.exit("wingq: no transcript or video URL on the clipboard: click the wingq bookmark on the video")
+    return text
+
+
+def _fetch(url):
     from wingq.captions import fetch_transcript, video_title
-    from wingq.checkpoint import Video
-    from wingq.clean import transcript_sentences
-    from wingq.gemini import GeminiCleaner
 
     with _step("Fetching captions") as step:
         transcript = fetch_transcript(url)
         title = video_title(transcript.video_id, _get_json)
         step.done("auto-generated" if transcript.is_generated else "manual")
+    return transcript, title
+
+
+def _process_video(transcript, title, env, models):
+    """Turn captions into clean sentences (the slow part, checkpointed)."""
+    from wingq.checkpoint import Video
+    from wingq.clean import transcript_sentences
+    from wingq.gemini import GeminiCleaner
+
     cleaner = GeminiCleaner(_gemini_client(env), models) if transcript.is_generated else None  # needs a key
     label = f"Cleaning auto-generated captions with {models[0]}" if transcript.is_generated else "Splitting sentences"
     with _step(label) as step:
@@ -273,10 +295,11 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     load_dotenv(Paths.default().env_file)
     from wingq.captions import CaptionsError
+    from wingq.clipboard import ClipboardError
     from wingq.gemini import GeminiError
     from wingq.lingq import LingQError
 
     try:
         {"setup": _setup, "vocab": _vocab, "models": _models, "lesson": _lesson}[args.command](args, os.environ)
-    except (CaptionsError, GeminiError, LingQError) as e:
+    except (CaptionsError, ClipboardError, GeminiError, LingQError) as e:
         sys.exit(f"wingq: {e}")
