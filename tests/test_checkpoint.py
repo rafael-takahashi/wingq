@@ -1,4 +1,6 @@
-from wingq.checkpoint import Video, load, save
+import os
+
+from wingq.checkpoint import Video, delete, load, prune, save
 from wingq.sentences import Sentence
 
 VIDEO = Video(
@@ -37,3 +39,42 @@ def test_a_checkpoint_in_an_old_format_is_ignored(tmp_path):
 def test_saving_leaves_no_partial_file_behind(tmp_path):
     save(tmp_path, VIDEO)
     assert [p.name for p in tmp_path.iterdir()] == ["6URuecMTWxU.json"]
+
+
+def test_a_deleted_checkpoint_is_gone(tmp_path):
+    save(tmp_path, VIDEO)
+    delete(tmp_path, "6URuecMTWxU")
+    assert load(tmp_path, "6URuecMTWxU") is None
+
+
+def test_deleting_a_missing_checkpoint_is_fine(tmp_path):
+    delete(tmp_path, "6URuecMTWxU")
+
+
+DAY = 24 * 60 * 60
+
+
+def saved_days_ago(cache, video_id, days, now):
+    save(cache, Video(video_id, "t", False, []))
+    os.utime(cache / f"{video_id}.json", (now - days * DAY, now - days * DAY))
+
+
+def test_prune_deletes_only_checkpoints_older_than_max_age(tmp_path):
+    now = 1_800_000_000
+    saved_days_ago(tmp_path, "oldvideo000", 31, now)
+    saved_days_ago(tmp_path, "newvideo000", 29, now)
+    prune(tmp_path, max_age_days=30, now=now)
+    assert [p.name for p in tmp_path.iterdir()] == ["newvideo000.json"]
+
+
+def test_prune_also_deletes_old_partial_saves(tmp_path):
+    now = 1_800_000_000
+    partial = tmp_path / "oldvideo000.partial"
+    partial.write_text("{")
+    os.utime(partial, (now - 31 * DAY, now - 31 * DAY))
+    prune(tmp_path, max_age_days=30, now=now)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_prune_without_a_cache_dir_is_fine(tmp_path):
+    prune(tmp_path / "missing", max_age_days=30, now=1_800_000_000)

@@ -40,3 +40,17 @@ def load(cache: Path, video_id: str) -> Video | None:
         )
     except OSError, ValueError, KeyError, TypeError:
         return None
+
+
+def delete(cache: Path, video_id: str) -> None:
+    """Drop a video's checkpoint, e.g. once its lesson is in LingQ."""
+    _path(cache, video_id).unlink(missing_ok=True)
+
+
+def prune(cache: Path, max_age_days: int, now: float) -> None:
+    """Delete checkpoints (and interrupted saves) not written in `max_age_days`."""
+    if not cache.is_dir():
+        return
+    for path in [*cache.glob("*.json"), *cache.glob("*.partial")]:
+        if now - path.stat().st_mtime > max_age_days * 24 * 60 * 60:
+            path.unlink(missing_ok=True)

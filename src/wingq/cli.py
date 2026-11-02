@@ -10,6 +10,7 @@ from wingq.config import Paths, run_setup
 from wingq.select import Candidate
 
 DEFAULT_MODELS = ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash")
+CHECKPOINT_MAX_AGE_DAYS = 30
 
 HIGHLIGHT = "\x1b[1;33m"  # bold yellow
 DIM = "\x1b[2m"
@@ -151,6 +152,8 @@ def _models(args, env):
 
 
 def _lesson(args, env):
+    import time
+
     from wingq import checkpoint
     from wingq.captions import parse_video_id
     from wingq.gemini import GeminiRanker
@@ -164,6 +167,7 @@ def _lesson(args, env):
     except FileNotFoundError:
         sys.exit("no vocabulary yet: run `wingq vocab` first")
     client = _gemini_client(env)
+    checkpoint.prune(paths.cache, CHECKPOINT_MAX_AGE_DAYS, time.time())
     video = checkpoint.load(paths.cache, parse_video_id(args.url))
     if video:
         with _step("Using saved captions") as step:
@@ -183,6 +187,7 @@ def _lesson(args, env):
     print(format_picks(picks, color=sys.stdout.isatty()))
     if picks and not args.no_export:
         _export(lesson_title(video.title), lesson_text(picks), env)
+        checkpoint.delete(paths.cache, video.video_id)  # done: a rerun would only duplicate the lesson
 
 
 def _process_video(url, client, models):
