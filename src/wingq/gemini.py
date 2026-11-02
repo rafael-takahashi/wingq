@@ -1,5 +1,6 @@
 """Gemini adapters for the `Ranker` and `Cleaner` interfaces."""
 
+import httpx
 from google.genai import errors, types
 from pydantic import BaseModel
 
@@ -41,6 +42,8 @@ def _generate[T: BaseModel](client, model: str, prompt: str, schema: type[T]) ->
     except errors.APIError as e:
         error = _Unavailable if e.code == 429 or e.code >= 500 else GeminiError
         raise error(f"{model} failed: {e}") from e
+    except httpx.TransportError as e:  # the SDK already retried it
+        raise GeminiError(f"can't reach Gemini: {type(e).__name__} {e}. Check your connection") from e
     if not isinstance(response.parsed, schema):
         raise GeminiError(f"unparseable {schema.__name__} from {model}: {response.text!r:.200}")
     return response.parsed

@@ -11,6 +11,7 @@ dependencies = [
     "sudachidict_core",
     "youtube-transcript-api",
     "google-genai",
+    "httpx",
     "python-dotenv",
     "platformdirs",
     "requests",
