@@ -69,7 +69,8 @@ Update to the latest version with `pipx upgrade wingq`.
 - Keys and settings: `~/.config/wingq/.env` (readable only by you). Run `wingq setup`
   again to change a key. Optional: add `GEMINI_MODEL=<name>` to always use one model
   instead of the default list (see `wingq models`).
-- Vocabulary: `~/.local/share/wingq/`, refreshed by `wingq vocab`.
+- Vocabulary: `~/.local/share/wingq/`, downloaded again before each lesson (and by
+  `wingq vocab`).
 - Checkpoints: `~/.cache/wingq/`, one file per video with its captions already split
   and cleaned. Running a video again (say, after a dropped connection or with another
   `--target`) skips straight to ranking. A checkpoint is deleted once its lesson is
@@ -86,8 +87,8 @@ Save or change your API keys. Press Enter to keep a key that is already saved.
 
 ### `wingq vocab`
 
-Download your known words from LingQ. Run it once before your first lesson
-(`wingq setup` offers to), and again whenever your vocabulary has grown.
+Download your known words from LingQ. `wingq lesson` already does this each time, so
+you only need it to update the vocabulary without making a lesson.
 
 ```bash
 wingq vocab              # Japanese
@@ -120,7 +121,8 @@ wingq bookmarklet
 
 ### `wingq lesson [url]`
 
-Fetch the video's captions, find the i+1 sentences for your vocabulary, and print the
+Download your known words from LingQ (if that fails, the saved ones are used), fetch
+the video's captions, find the i+1 sentences for your vocabulary, and print the
 best ones, in video order, with timestamps and the new words highlighted.
 The picked sentences are then imported into LingQ as a private lesson titled
 `<video title> | wingq`, in your `wingq` course (created on first use), and the
@@ -141,6 +143,7 @@ wingq lesson <url> --ranker scorer
 | `--level LEVEL` | your known-word count | With `--ranker gemini`: your level |
 | `--notes TEXT` | none | With `--ranker gemini`: anything else it should know about you |
 | `--no-export` | off | Only print the picks; don't create a LingQ lesson |
+| `--no-refresh` | off | Use the saved vocabulary instead of downloading it from LingQ first |
 
 Accepts `watch?v=`, `youtu.be`, `/shorts/` and `/embed/` URLs, or a bare video id.
 

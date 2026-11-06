@@ -59,6 +59,10 @@ def test_lesson_can_rank_with_the_scorer():
     assert parse("lesson", "URL", "--ranker", "scorer").ranker == "scorer"
 
 
+def test_lesson_updates_the_vocabulary_first_unless_told_not_to():
+    assert (parse("lesson", "URL").no_refresh, parse("lesson", "URL", "--no-refresh").no_refresh) == (False, True)
+
+
 def test_lesson_rejects_an_unknown_ranker():
     with pytest.raises(SystemExit):
         parse("lesson", "URL", "--ranker", "dice")
@@ -174,16 +178,37 @@ VIDEO_ID = "6URuecMTWxU"
 
 @pytest.fixture
 def home(monkeypatch, tmp_path):
-    """Empty per-user dirs holding a small vocabulary, and no Gemini key."""
+    """Empty per-user dirs holding a small vocabulary, a fake LingQ with the same
+    vocabulary, and no Gemini key."""
     for name in ("CONFIG", "DATA", "CACHE"):
         monkeypatch.setenv(f"XDG_{name}_HOME", str(tmp_path / name))
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setenv("LINGQ_API_KEY", "fake")
     data = tmp_path / "DATA" / "wingq"
     data.mkdir(parents=True)
     (data / "known_words.json").write_text(json.dumps(["公園", "見る"], ensure_ascii=False))
+    lingq_knows(monkeypatch, ["公園", "見る"])
     monkeypatch.setattr("wingq.cli._get_json", lambda url: {"title": "A video"})
     return tmp_path
+
+
+def lingq_knows(monkeypatch, words):
+    page = {"results": [{"word": w} for w in words], "count": len(words), "next": None}
+    monkeypatch.setattr("wingq.lingq.http_get_page", lambda key: lambda url: page)
+
+
+def lingq_fails(monkeypatch):
+    from wingq.lingq import LingQError
+
+    def get_page(url):
+        raise LingQError("can't reach LingQ: ConnectionRefusedError")
+
+    monkeypatch.setattr("wingq.lingq.http_get_page", lambda key: get_page)
+
+
+def saved_vocabulary(home):
+    return json.loads((home / "DATA" / "wingq" / "known_words.json").read_text())
 
 
 def fetching(monkeypatch, is_generated):
@@ -336,3 +361,49 @@ def test_bookmarklet_says_where_the_page_is_when_no_browser_opens(home, monkeypa
     monkeypatch.setattr("webbrowser.open", lambda url: False)
     main(["bookmarklet"])
     assert "bookmarklet.html" in capsys.readouterr().out
+
+
+# the vocabulary is updated before each lesson
+
+
+def test_a_lesson_downloads_the_vocabulary_first(home, monkeypatch):
+    fetching(monkeypatch, is_generated=False)
+    lingq_knows(monkeypatch, ["公園", "犬", "見る"])
+    main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
+    assert saved_vocabulary(home) == ["公園", "犬", "見る"]
+
+
+def test_a_lesson_ranks_against_the_downloaded_vocabulary(home, monkeypatch, capsys):
+    fetching(monkeypatch, is_generated=False)
+    lingq_knows(monkeypatch, ["公園", "犬", "見る"])  # no new word left in the only sentence
+    main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
+    assert "公園で犬を見ました。" not in capsys.readouterr().out
+
+
+def test_no_refresh_uses_the_saved_vocabulary_without_asking_lingq(home, monkeypatch, capsys):
+    def no_lingq(key):
+        raise AssertionError("should not ask LingQ")
+
+    monkeypatch.setattr("wingq.lingq.http_get_page", no_lingq)
+    fetching(monkeypatch, is_generated=False)
+    main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer", "--no-refresh"])
+    assert "公園で犬を見ました。" in capsys.readouterr().out
+
+
+def test_a_failed_vocabulary_download_falls_back_to_the_saved_one(home, monkeypatch, capsys):
+    fetching(monkeypatch, is_generated=False)
+    lingq_fails(monkeypatch)
+    main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
+    out, err = capsys.readouterr()
+    assert "公園で犬を見ました。" in out
+    assert "saved vocabulary" in err
+    assert saved_vocabulary(home) == ["公園", "見る"]
+
+
+def test_a_failed_vocabulary_download_with_none_saved_stops_the_lesson(home, monkeypatch):
+    (home / "DATA" / "wingq" / "known_words.json").unlink()
+    fetching(monkeypatch, is_generated=False)
+    lingq_fails(monkeypatch)
+    with pytest.raises(SystemExit) as e:
+        main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
+    assert "can't reach LingQ" in str(e.value)

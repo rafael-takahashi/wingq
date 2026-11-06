@@ -83,7 +83,8 @@ decided against one (2026-10-22).
   `wingq setup`, mode 600), plus an optional `GEMINI_MODEL` override. Vocabulary lives in
   `~/.local/share/wingq/`. Paths come from `config.Paths` (platformdirs).
 - Commands: `wingq setup` (save keys), `wingq vocab` (refresh vocabulary from LingQ),
-  `wingq models`, `wingq bookmarklet`, `wingq lesson [url]` (no URL: reads the clipboard).
+  `wingq models`, `wingq bookmarklet`, `wingq lesson [url]` (no URL: reads the clipboard; downloads the vocabulary first
+  unless `--no-refresh`).
   Users install with `pipx install git+https://github.com/rafael-takahashi/wingq`; for
   development, `pip install -e ".[dev]"` in `.venv`.
 

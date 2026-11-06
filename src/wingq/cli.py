@@ -49,6 +49,9 @@ def build_parser() -> argparse.ArgumentParser:
     lesson.add_argument("--level", help="with --ranker gemini: learner level (default: your known-word count)")
     lesson.add_argument("--notes", default="", help="with --ranker gemini: free-form notes about you")
     lesson.add_argument("--no-export", action="store_true", help="only print the picks, don't create a LingQ lesson")
+    lesson.add_argument(
+        "--no-refresh", action="store_true", help="use the saved vocabulary instead of downloading it from LingQ first"
+    )
     return parser
 
 
@@ -108,6 +111,12 @@ def _require(env: Mapping[str, str], name: str) -> str:
 
 
 def _vocab(args, env):
+    _download_vocab(args.lang, env)
+    print(f"saved to {Paths.default().data}")
+
+
+def _download_vocab(lang, env):
+    """Download the known words from LingQ and save them."""
     from wingq import lingq
 
     get_page = lingq.http_get_page(_require(env, "LINGQ_API_KEY"))
@@ -115,11 +124,10 @@ def _vocab(args, env):
     data.mkdir(parents=True, exist_ok=True)
     with _step("Downloading known words") as step:
         known = lingq.known_words_from(
-            lingq.fetch_all(f"{lingq.API}/v2/{args.lang}/known-words/?page_size=200", get_page, _page_progress(step))
+            lingq.fetch_all(f"{lingq.API}/v2/{lang}/known-words/?page_size=200", get_page, _page_progress(step))
         )
         step.done(f"{len(known):,} words")
     (data / "known_words.json").write_text(json.dumps(known, ensure_ascii=False, indent=1))
-    print(f"saved to {data}")
 
 
 def _setup(args, env):
@@ -185,6 +193,8 @@ def _lesson(args, env):
         sys.exit("--level and --notes only work with --ranker gemini")
     models = resolve_models(args.model, env)
     paths = Paths.default()
+    if not args.no_refresh:
+        _refresh_vocab(paths, env)
     try:
         known = build_known_lemmas(json.loads((paths.data / "known_words.json").read_text()))
     except FileNotFoundError:
@@ -215,6 +225,18 @@ def _lesson(args, env):
     if picks and not args.no_export:
         _export(lesson_title(video.title), lesson_text(picks), env)
         checkpoint.delete(paths.cache, video.video_id)  # done: a rerun would only duplicate the lesson
+
+
+def _refresh_vocab(paths, env):
+    """Download the known words; if LingQ fails, go on with the saved ones, if any."""
+    from wingq.lingq import LingQError
+
+    try:
+        _download_vocab("ja", env)
+    except LingQError as e:
+        if not (paths.data / "known_words.json").exists():
+            raise
+        print(f"wingq: {e}: using your saved vocabulary", file=sys.stderr)
 
 
 def _rank_with_gemini(args, env, models, sentences, candidates, known_words):
