@@ -51,12 +51,12 @@ def test_lesson_exports_to_lingq_unless_told_not_to():
     assert (parse("lesson", "URL").no_export, parse("lesson", "URL", "--no-export").no_export) == (False, True)
 
 
-def test_lesson_ranks_with_the_scorer_by_default():
-    assert parse("lesson", "URL").ranker == "scorer"
+def test_lesson_ranks_with_gemini_by_default():
+    assert parse("lesson", "URL").ranker == "gemini"
 
 
-def test_lesson_can_rank_with_gemini():
-    assert parse("lesson", "URL", "--ranker", "gemini").ranker == "gemini"
+def test_lesson_can_rank_with_the_scorer():
+    assert parse("lesson", "URL", "--ranker", "scorer").ranker == "scorer"
 
 
 def test_lesson_rejects_an_unknown_ranker():
@@ -69,7 +69,7 @@ def test_flags_only_the_llm_reads_are_refused_with_the_scorer(flag, capsys, monk
     # Silently ignoring them would look like they had an effect
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     with pytest.raises(SystemExit) as e:
-        main(["lesson", "URL", flag, "x"])
+        main(["lesson", "URL", "--ranker", "scorer", flag, "x"])
     assert "--ranker gemini" in str(e.value)
 
 
@@ -193,12 +193,19 @@ def fetching(monkeypatch, is_generated):
 
 def test_manual_captions_with_the_scorer_need_no_gemini_key(home, monkeypatch, capsys):
     fetching(monkeypatch, is_generated=False)
-    main(["lesson", VIDEO_ID, "--no-export"])
+    main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
     assert "公園で犬を見ました。" in capsys.readouterr().out
 
 
 def test_auto_generated_captions_still_need_a_gemini_key(home, monkeypatch):
     fetching(monkeypatch, is_generated=True)
+    with pytest.raises(SystemExit) as e:
+        main(["lesson", VIDEO_ID, "--no-export"])
+    assert "GEMINI_API_KEY" in str(e.value)
+
+
+def test_ranking_by_default_needs_a_gemini_key(home, monkeypatch):
+    fetching(monkeypatch, is_generated=False)
     with pytest.raises(SystemExit) as e:
         main(["lesson", VIDEO_ID, "--no-export"])
     assert "GEMINI_API_KEY" in str(e.value)
@@ -235,7 +242,7 @@ def no_fetching(monkeypatch):
 def test_lesson_without_a_url_uses_the_transcript_on_the_clipboard(home, monkeypatch, capsys):
     no_fetching(monkeypatch)
     on_clipboard(monkeypatch, copied())
-    main(["lesson", "--no-export"])
+    main(["lesson", "--no-export", "--ranker", "scorer"])
     assert "公園で犬を見ました。" in capsys.readouterr().out
 
 
@@ -246,13 +253,13 @@ def test_a_copied_transcript_needs_no_request_for_the_title(home, monkeypatch):
     monkeypatch.setattr("wingq.cli._get_json", get_json)
     no_fetching(monkeypatch)
     on_clipboard(monkeypatch, copied())
-    main(["lesson", "--no-export"])
+    main(["lesson", "--no-export", "--ranker", "scorer"])
 
 
 def test_a_copied_transcript_is_checkpointed(home, monkeypatch):
     no_fetching(monkeypatch)
     on_clipboard(monkeypatch, copied())
-    main(["lesson", "--no-export"])
+    main(["lesson", "--no-export", "--ranker", "scorer"])
     assert json.loads((home / "CACHE" / "wingq" / f"{VIDEO_ID}.json").read_text())["title"] == "尾道"
 
 
@@ -261,7 +268,7 @@ def test_a_copied_transcript_exports_under_its_own_title(home, monkeypatch):
     monkeypatch.setattr("wingq.cli._export", lambda title, text, env: exported.append(title))
     no_fetching(monkeypatch)
     on_clipboard(monkeypatch, copied())
-    main(["lesson"])
+    main(["lesson", "--ranker", "scorer"])
     assert exported == ["尾道 | wingq"]
 
 
@@ -275,13 +282,13 @@ def test_auto_generated_copied_captions_still_need_a_gemini_key(home, monkeypatc
 def test_lesson_without_a_url_also_takes_a_url_from_the_clipboard(home, monkeypatch, capsys):
     fetching(monkeypatch, is_generated=False)
     on_clipboard(monkeypatch, f"https://youtu.be/{VIDEO_ID}\n")
-    main(["lesson", "--no-export"])
+    main(["lesson", "--no-export", "--ranker", "scorer"])
     assert "公園で犬を見ました。" in capsys.readouterr().out
 
 
 def test_a_transcript_passed_as_the_argument_is_recognized(home, monkeypatch, capsys):
     no_fetching(monkeypatch)
-    main(["lesson", copied(), "--no-export"])
+    main(["lesson", copied(), "--no-export", "--ranker", "scorer"])
     assert "公園で犬を見ました。" in capsys.readouterr().out
 
 

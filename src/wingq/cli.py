@@ -43,8 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     lesson.add_argument(
         "--ranker",
         choices=("scorer", "gemini"),
-        default="scorer",
-        help="how to choose the sentences: instantly by word frequency, or by asking Gemini",
+        default="gemini",
+        help="how to choose the sentences: by asking Gemini, or instantly by word frequency",
     )
     lesson.add_argument("--level", help="with --ranker gemini: learner level (default: your known-word count)")
     lesson.add_argument("--notes", default="", help="with --ranker gemini: free-form notes about you")

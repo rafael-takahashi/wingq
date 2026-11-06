@@ -16,10 +16,10 @@ captions → sentences → score against your LingQ vocabulary → i+1 candidate
   normalized with [Sudachi](https://github.com/WorksApplications/sudachi.rs), so
   conjugations (行きました → 行く) and spelling variants (ひとり / １人 → 一人) count
   as the same word.
-- **Ranking is instant by default.** Sentences are ranked by word frequency, preferring
-  one common new word per sentence and covering different words. Proper nouns, fragments
-  and very short or long sentences are left out. `--ranker gemini` asks Gemini to judge
-  instead: its sentences tend to be more complete, but it takes minutes.
+- **Gemini picks the sentences.** It judges which i+1 sentences are most useful for you;
+  that takes minutes. `--ranker scorer` ranks instantly by word frequency instead,
+  preferring one common new word per sentence and covering different words, and leaving
+  out proper nouns, fragments and very short or long sentences.
 - **Manual or auto-generated captions.** Manual captions are used as they are. For
   videos with only YouTube's automatic captions, the chunks are joined into sentences
   and Gemini fixes misheard words (ブド畑 → ブドウ畑) before scoring. That takes one
@@ -60,7 +60,7 @@ wingq setup
 | Key | Where to get it |
 |---|---|
 | `LINGQ_API_KEY` | https://www.lingq.com/accounts/apikey/ |
-| `GEMINI_API_KEY` | https://aistudio.google.com/apikey (free tier works). Used for auto-generated captions and `--ranker gemini` |
+| `GEMINI_API_KEY` | https://aistudio.google.com/apikey (free tier works). Used for ranking and for auto-generated captions (`--ranker scorer` with manual captions needs none) |
 
 Update to the latest version with `pipx upgrade wingq`.
 
@@ -129,14 +129,15 @@ lesson's link is printed.
 ```bash
 wingq lesson https://www.youtube.com/watch?v=6URuecMTWxU
 wingq lesson https://youtu.be/6URuecMTWxU --target 15
-wingq lesson <url> --ranker gemini --model gemini-3.8-flash --level "Beginner 2" --notes "I like cooking videos"
+wingq lesson <url> --model gemini-3.8-flash --level "Beginner 2" --notes "I like cooking videos"
+wingq lesson <url> --ranker scorer
 ```
 
 | Option | Default | |
 |---|---|---|
 | `--target N` | `30` | Maximum number of sentences to pick |
 | `--model NAME` | `GEMINI_MODEL`, else the fallback list | Gemini model for cleanup and ranking |
-| `--ranker NAME` | `scorer` | `scorer` (instant, by word frequency) or `gemini` |
+| `--ranker NAME` | `gemini` | `gemini` or `scorer` (instant, by word frequency) |
 | `--level LEVEL` | your known-word count | With `--ranker gemini`: your level |
 | `--notes TEXT` | none | With `--ranker gemini`: anything else it should know about you |
 | `--no-export` | off | Only print the picks; don't create a LingQ lesson |
