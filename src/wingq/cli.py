@@ -228,15 +228,30 @@ def _lesson(args, env):
 
 
 def _refresh_vocab(paths, env):
-    """Download the known words; if LingQ fails, go on with the saved ones, if any."""
-    from wingq.lingq import LingQError
+    """Download the known words unless LingQ has as many as the saved list.
+
+    If LingQ fails, go on with the saved ones, if any.
+    """
+    from wingq import lingq
 
     try:
-        _download_vocab("ja", env)
-    except LingQError as e:
+        with _step("Checking known words") as step:
+            count = lingq.known_word_count("ja", lingq.http_get_page(_require(env, "LINGQ_API_KEY")))
+            unchanged = count == _saved_word_count(paths)
+            step.done(f"{count:,}, unchanged" if unchanged else f"{count:,}")
+        if not unchanged:
+            _download_vocab("ja", env)
+    except lingq.LingQError as e:
         if not (paths.data / "known_words.json").exists():
             raise
         print(f"wingq: {e}: using your saved vocabulary", file=sys.stderr)
+
+
+def _saved_word_count(paths):
+    try:
+        return len(json.loads((paths.data / "known_words.json").read_text()))
+    except OSError, ValueError, TypeError:
+        return None
 
 
 def _rank_with_gemini(args, env, models, sentences, candidates, known_words):

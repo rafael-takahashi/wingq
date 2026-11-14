@@ -68,6 +68,11 @@ def fetch_all(
     return results
 
 
+def known_word_count(lang: str, get_page: Callable[[str], dict]) -> int:
+    """How many known words LingQ has, from a one-word page: a cheap check for changes."""
+    return get_page(f"{API}/v2/{lang}/known-words/?page_size=1")["count"]
+
+
 def known_words_from(results: list[dict]) -> list[str]:
     return sorted({r["word"] for r in results})
 

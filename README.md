@@ -69,8 +69,9 @@ Update to the latest version with `pipx upgrade wingq`.
 - Keys and settings: `~/.config/wingq/.env` (readable only by you). Run `wingq setup`
   again to change a key. Optional: add `GEMINI_MODEL=<name>` to always use one model
   instead of the default list (see `wingq models`).
-- Vocabulary: `~/.local/share/wingq/`, downloaded again before each lesson (and by
-  `wingq vocab`).
+- Vocabulary: `~/.local/share/wingq/`. Before each lesson wingq asks LingQ how many
+  known words you have, and downloads them again only if that number changed
+  (`wingq vocab` always downloads).
 - Checkpoints: `~/.cache/wingq/`, one file per video with its captions already split
   and cleaned. Running a video again (say, after a dropped connection or with another
   `--target`) skips straight to ranking. A checkpoint is deleted once its lesson is
@@ -121,7 +122,8 @@ wingq bookmarklet
 
 ### `wingq lesson [url]`
 
-Download your known words from LingQ (if that fails, the saved ones are used), fetch
+Update your known words from LingQ if they changed (if LingQ fails, the saved ones are
+used), fetch
 the video's captions, find the i+1 sentences for your vocabulary, and print the
 best ones, in video order, with timestamps and the new words highlighted.
 The picked sentences are then imported into LingQ as a private lesson titled

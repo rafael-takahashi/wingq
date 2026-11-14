@@ -13,6 +13,7 @@ from wingq.lingq import (
     build_request,
     export_lesson,
     fetch_all,
+    known_word_count,
     known_words_from,
     lesson_form,
     lesson_url,
@@ -46,6 +47,17 @@ def test_fetch_all_reports_progress_after_each_page():
     seen = []
     fetch_all("p1", pages.__getitem__, on_page=lambda done, total: seen.append((done, total)))
     assert seen == [(2, 3), (3, 3)]
+
+
+def test_known_word_count_is_the_total_lingq_reports():
+    assert known_word_count("ja", lambda url: {"count": 1985, "next": "p2", "results": [{"word": "犬"}]}) == 1985
+
+
+def test_known_word_count_asks_for_a_single_word():
+    # Only the total matters, so the answer should be as small as possible
+    urls = []
+    known_word_count("ja", lambda url: urls.append(url) or {"count": 0, "next": None, "results": []})
+    assert urls == [f"{lingq.API}/v2/ja/known-words/?page_size=1"]
 
 
 def test_known_words_are_unique_and_sorted():

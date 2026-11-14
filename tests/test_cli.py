@@ -194,8 +194,11 @@ def home(monkeypatch, tmp_path):
 
 
 def lingq_knows(monkeypatch, words):
+    """A fake LingQ with these known words; returns the URLs asked for."""
+    asked = []
     page = {"results": [{"word": w} for w in words], "count": len(words), "next": None}
-    monkeypatch.setattr("wingq.lingq.http_get_page", lambda key: lambda url: page)
+    monkeypatch.setattr("wingq.lingq.http_get_page", lambda key: lambda url: asked.append(url) or page)
+    return asked
 
 
 def lingq_fails(monkeypatch):
@@ -407,3 +410,19 @@ def test_a_failed_vocabulary_download_with_none_saved_stops_the_lesson(home, mon
     with pytest.raises(SystemExit) as e:
         main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
     assert "can't reach LingQ" in str(e.value)
+
+
+def test_an_unchanged_vocabulary_is_not_downloaded_again(home, monkeypatch):
+    fetching(monkeypatch, is_generated=False)
+    asked = lingq_knows(monkeypatch, ["公園", "見る"])  # as many words as the saved list
+    main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
+    assert len(asked) == 1
+    assert "page_size=1" in asked[0]
+
+
+def test_an_unreadable_saved_vocabulary_is_downloaded_again(home, monkeypatch):
+    (home / "DATA" / "wingq" / "known_words.json").write_text("{broken")
+    fetching(monkeypatch, is_generated=False)
+    lingq_knows(monkeypatch, ["公園", "見る"])
+    main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
+    assert saved_vocabulary(home) == ["公園", "見る"]
