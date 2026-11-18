@@ -8,9 +8,10 @@ Pipeline: captions (fetched, or copied from the browser by a bookmark (`wingq bo
 blocks the fetch) → sentences (manual: `split_sentences`; auto-generated:
 `segment_generated`, then `clean.clean` via LLM) → tokenize (Sudachi) → score vs known
 words → select i+1 sentences (a `select.Ranker`: `gemini.GeminiRanker` by default (the user's
-choice, 2026-11-06), `scorer.FrequencyRanker` with `--ranker scorer`) → export to LingQ. The sentences (after
-cleanup) are checkpointed per video in `~/.cache/wingq/` (`checkpoint.py`), so a rerun
-skips fetching and cleaning. No report: the user
+choice, 2026-11-06), `scorer.FrequencyRanker` with `--ranker scorer`) → export to LingQ. Per video, the
+captions are checkpointed in `~/.cache/wingq/` (`checkpoint.py`) as soon as they are
+fetched, then again with the cleaned sentences, so a rerun never refetches and skips
+cleaning once it has succeeded. No report: the user
 decided against one (2026-10-22).
 
 ## Development rules

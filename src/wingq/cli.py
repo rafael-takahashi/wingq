@@ -183,6 +183,7 @@ def _bookmarklet(args, env):
 
 def _lesson(args, env):
     import time
+    from dataclasses import replace
 
     from wingq import checkpoint
     from wingq.captions import looks_copied, parse_copied, parse_video_id
@@ -204,13 +205,16 @@ def _lesson(args, env):
     video_id = copied[0].video_id if copied else parse_video_id(source)
     checkpoint.prune(paths.cache, CHECKPOINT_MAX_AGE_DAYS, time.time())
     video = checkpoint.load(paths.cache, video_id)
-    if video:
+    if video is None:
+        transcript, title = copied or _fetch(source)
+        video = checkpoint.Video(transcript.video_id, title, transcript.is_generated, transcript.captions)
+        checkpoint.save(paths.cache, video)  # before cleanup, which can fail: never fetch twice
+    if video.sentences is None:
+        video = replace(video, sentences=_sentences(video, env, models))
+        checkpoint.save(paths.cache, video)
+    else:
         with _step("Using saved captions") as step:
             step.done(f"{len(video.sentences)} sentences")
-    else:
-        transcript, title = copied or _fetch(source)
-        video = _process_video(transcript, title, env, models)
-        checkpoint.save(paths.cache, video)
     candidates = find_candidates(video.sentences, known)
     if args.ranker == "gemini":
         picks = _rank_with_gemini(args, env, models, video.sentences, candidates, len(known))
@@ -291,11 +295,12 @@ def _fetch(url):
     return transcript, title
 
 
-def _process_video(transcript, title, env, models):
-    """Turn captions into clean sentences (the slow part, checkpointed)."""
-    from wingq.checkpoint import Video
+def _sentences(video, env, models):
+    """Turn the captions into clean sentences (the slow part, checkpointed)."""
     from wingq.clean import transcript_sentences
     from wingq.gemini import GeminiCleaner
+
+    transcript = video.transcript
 
     cleaner = GeminiCleaner(_gemini_client(env), models) if transcript.is_generated else None  # needs a key
     label = f"Cleaning auto-generated captions with {models[0]}" if transcript.is_generated else "Splitting sentences"
@@ -303,7 +308,7 @@ def _process_video(transcript, title, env, models):
         sentences = transcript_sentences(transcript, cleaner)
         used = via(models, cleaner.used_model) if cleaner and cleaner.used_model else ""
         step.done(f"{len(sentences)} sentences{used}")
-    return Video(transcript.video_id, title, transcript.is_generated, sentences)
+    return sentences
 
 
 def _step(label):

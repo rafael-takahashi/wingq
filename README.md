@@ -72,9 +72,10 @@ Update to the latest version with `pipx upgrade wingq`.
 - Vocabulary: `~/.local/share/wingq/`. Before each lesson wingq asks LingQ how many
   known words you have, and downloads them again only if that number changed
   (`wingq vocab` always downloads).
-- Checkpoints: `~/.cache/wingq/`, one file per video with its captions already split
-  and cleaned. Running a video again (say, after a dropped connection or with another
-  `--target`) skips straight to ranking. A checkpoint is deleted once its lesson is
+- Checkpoints: `~/.cache/wingq/`, one file per video. The captions are saved as soon as
+  they are fetched (or copied), so a rerun never asks YouTube again, even if cleanup
+  failed. Once they are split and cleaned, those sentences are saved too, and a rerun
+  (say, after a dropped connection or with another `--target`) skips straight to ranking. A checkpoint is deleted once its lesson is
   in LingQ, and any left over after 30 days is deleted too. Safe to delete by hand.
 - Environment variables with the same names override the file.
 

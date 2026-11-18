@@ -1,9 +1,11 @@
-"""Save a video's sentences so a rerun skips fetching and cleaning its captions."""
+"""Save a video's captions as soon as they are fetched, then with the cleaned sentences,
+so a rerun never fetches them again and skips cleanup once it has succeeded."""
 
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from wingq.captions import Caption, Transcript
 from wingq.sentences import Sentence
 
 
@@ -12,7 +14,12 @@ class Video:
     video_id: str
     title: str
     is_generated: bool
-    sentences: list[Sentence]  # after cleanup, ready to score
+    captions: list[Caption]
+    sentences: list[Sentence] | None = None  # after cleanup, ready to score; None until then
+
+    @property
+    def transcript(self) -> Transcript:
+        return Transcript(self.video_id, self.captions, self.is_generated)
 
 
 def _path(cache: Path, video_id: str) -> Path:
@@ -36,7 +43,9 @@ def load(cache: Path, video_id: str) -> Video | None:
             video_id=data["video_id"],
             title=data["title"],
             is_generated=data["is_generated"],
-            sentences=[Sentence(**s) for s in data["sentences"]],
+            # Checkpoints saved before captions were kept have only the sentences
+            captions=[Caption(**c) for c in data.get("captions", [])],
+            sentences=None if data["sentences"] is None else [Sentence(**s) for s in data["sentences"]],
         )
     except OSError, ValueError, KeyError, TypeError:
         return None

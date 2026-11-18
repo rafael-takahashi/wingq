@@ -1,5 +1,8 @@
+import json
 import os
+from dataclasses import replace
 
+from wingq.captions import Caption
 from wingq.checkpoint import Video, delete, load, prune, save
 from wingq.sentences import Sentence
 
@@ -7,6 +10,7 @@ VIDEO = Video(
     video_id="6URuecMTWxU",
     title="ぶどう畑の一日",
     is_generated=True,
+    captions=[Caption("山のてっぺんが見えます", 96.4, 3.1), Caption("はい", 212.04, 0.8)],
     sentences=[Sentence("山のてっぺんが見えます。", 96.4), Sentence("はい。", 212.04, speaker="田中")],
 )
 
@@ -14,6 +18,19 @@ VIDEO = Video(
 def test_a_saved_video_loads_back_the_same(tmp_path):
     save(tmp_path, VIDEO)
     assert load(tmp_path, "6URuecMTWxU") == VIDEO
+
+
+def test_a_video_saved_before_cleanup_loads_back_without_sentences(tmp_path):
+    # Fetched captions are saved first, so a failed cleanup doesn't cost a new fetch
+    fetched = replace(VIDEO, sentences=None)
+    save(tmp_path, fetched)
+    assert load(tmp_path, "6URuecMTWxU") == fetched
+
+
+def test_a_checkpoint_from_before_captions_were_saved_still_loads(tmp_path):
+    old = {k: v for k, v in json.loads(json.dumps(VIDEO, default=vars)).items() if k != "captions"}
+    (tmp_path / "6URuecMTWxU.json").write_text(json.dumps(old, ensure_ascii=False))
+    assert load(tmp_path, "6URuecMTWxU") == replace(VIDEO, captions=[])
 
 
 def test_an_unseen_video_has_no_checkpoint(tmp_path):

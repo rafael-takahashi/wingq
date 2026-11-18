@@ -426,3 +426,61 @@ def test_an_unreadable_saved_vocabulary_is_downloaded_again(home, monkeypatch):
     lingq_knows(monkeypatch, ["公園", "見る"])
     main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
     assert saved_vocabulary(home) == ["公園", "見る"]
+
+
+# captions are saved as soon as they are fetched, then again with the cleaned sentences
+
+
+def saved_checkpoint(home):
+    return json.loads((home / "CACHE" / "wingq" / f"{VIDEO_ID}.json").read_text())
+
+
+def cleaning_works(monkeypatch):
+    class Cleaner:
+        used_model = None
+
+        def __init__(self, client, models):
+            pass
+
+        def __call__(self, prompt):
+            return {}
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake")
+    monkeypatch.setattr("wingq.cli._gemini_client", lambda env: None)
+    monkeypatch.setattr("wingq.gemini.GeminiCleaner", Cleaner)
+
+
+def test_fetched_captions_are_saved_before_cleanup(home, monkeypatch):
+    # Regression: a failed cleanup lost the fetched captions, so a rerun asked YouTube again
+    fetching(monkeypatch, is_generated=True)
+    with pytest.raises(SystemExit):  # cleanup fails: no Gemini key
+        main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
+    saved = saved_checkpoint(home)
+    assert saved["captions"] == [{"text": "公園で犬を見ました。", "start": 1.0, "duration": 2.0}]
+    assert saved["sentences"] is None
+
+
+def test_copied_captions_are_saved_before_cleanup(home, monkeypatch):
+    on_clipboard(monkeypatch, copied(generated=True))
+    with pytest.raises(SystemExit):
+        main(["lesson", "--no-export", "--ranker", "scorer"])
+    assert saved_checkpoint(home)["captions"]
+
+
+def test_a_rerun_after_a_failed_cleanup_only_cleans(home, monkeypatch, capsys):
+    fetching(monkeypatch, is_generated=True)
+    with pytest.raises(SystemExit):
+        main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
+    no_fetching(monkeypatch)
+    cleaning_works(monkeypatch)
+    main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
+    assert "公園で犬を見ました。" in capsys.readouterr().out
+    assert saved_checkpoint(home)["sentences"]
+
+
+def test_the_cleaned_checkpoint_keeps_the_fetched_captions(home, monkeypatch):
+    fetching(monkeypatch, is_generated=True)
+    cleaning_works(monkeypatch)
+    main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
+    saved = saved_checkpoint(home)
+    assert saved["captions"] and saved["sentences"]
