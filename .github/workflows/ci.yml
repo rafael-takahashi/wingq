@@ -48,3 +48,21 @@ jobs:
 
       - name: Types
         run: mypy
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      # Known vulnerabilities (and releases later found malicious) in everything installed
+      - name: Audit dependencies
+        run: pip-audit --skip-editable

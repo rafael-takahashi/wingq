@@ -5,9 +5,15 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # Wait before proposing a new release: malicious ones are usually caught and pulled
+    # within days
+    cooldown:
+      default-days: 7
 
-  # Pinned dev tools (ruff, mypy) in pyproject.toml
+  # Pinned dev tools (ruff, mypy, pip-audit) in pyproject.toml
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7

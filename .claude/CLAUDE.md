@@ -36,7 +36,8 @@ decided against one (2026-10-22).
 ### Tests
 - Run: `.venv/bin/pytest`
 - Before committing, also run `.venv/bin/ruff check`, `.venv/bin/ruff format` and
-  `.venv/bin/mypy`; CI fails on any of them.
+  `.venv/bin/mypy`; CI fails on any of them. CI also runs `pip-audit` on the
+  dependencies.
 - Tests never hit the network or the LLM. Use fixtures/fakes for LingQ, YouTube and
   LLM calls. Sudachi is deterministic and local, so tests may use it directly.
 - Never depend on the user's real vocabulary (`~/.local/share/wingq/`) in tests. Build
@@ -53,7 +54,11 @@ decided against one (2026-10-22).
 - Words are compared by Sudachi normalized form (`Token.norm`: ひとり/１人 → 一人),
   never surface form, and displayed by dictionary form (`Token.lemma`). LingQ stores
   surface forms, so normalize on the way in.
-- Add dependencies to `pyproject.toml`, then install into `.venv`.
+- Add dependencies to `pyproject.toml`, then install into `.venv`. Before adding one,
+  check the exact name on PyPI (`https://pypi.org/pypi/<name>/json`): it must exist, be
+  the project you meant (source repo, maintainer), and have a history (first release,
+  number of releases). Show the user what you found. A suggested name that doesn't
+  exist, or appeared recently, may be a slopsquat: never install it to find out.
 
 ### Domain notes
 - LingQ API: `Authorization: Token <key>` plus a non-default User-Agent (the Python
