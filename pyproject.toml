@@ -22,7 +22,7 @@ dependencies = [
 wingq = "wingq.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff==0.17.3", "mypy==2.4.1", "pip-audit==2.10.1"]
+dev = ["pytest", "ruff==0.17.5", "mypy==2.4.1", "pip-audit==2.10.1"]
 
 [tool.setuptools.package-data]
 wingq = ["bookmarklet.txt"]
