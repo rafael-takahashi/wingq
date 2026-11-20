@@ -138,7 +138,7 @@ def _setup(args, env):
     def ask(key, has_current):
         hint = " [Enter keeps the saved one]" if has_current else ""
         while True:
-            value = getpass.getpass(f"{KEY_HELP[key]}{hint}: ")  # not echoed
+            value = getpass.getpass(f"{KEY_HELP[key]}{hint}: ")
             if value.strip() or has_current:
                 return value
 
