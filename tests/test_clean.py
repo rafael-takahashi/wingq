@@ -55,9 +55,6 @@ def test_nothing_to_clean_skips_the_cleaner():
     assert cleaner.calls == []
 
 
-# transcript_sentences
-
-
 def test_manual_captions_are_split_without_the_cleaner():
     cleaner = cleaner_returning({})
     transcript = Transcript("vid", [Caption("素敵なトンネルです", 77.45, 3.6)], is_generated=False)

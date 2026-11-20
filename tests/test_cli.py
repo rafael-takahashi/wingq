@@ -24,9 +24,6 @@ def parse(*argv):
     return build_parser().parse_args(argv)
 
 
-# parser
-
-
 def test_a_command_is_required():
     with pytest.raises(SystemExit):
         parse()
@@ -89,9 +86,6 @@ def test_models_takes_no_arguments():
     assert parse("models").command == "models"
 
 
-# settings
-
-
 def test_model_flag_wins_over_env():
     assert resolve_models("flag-model", {"GEMINI_MODEL": "env-model"}) == ["flag-model"]
 
@@ -119,9 +113,6 @@ def test_level_flag_wins_over_known_word_count():
 
 def test_level_without_flag_describes_the_known_word_count():
     assert resolve_level(None, known_words=1850) == "knows 1,850 Japanese words"
-
-
-# output
 
 
 SENTENCE = Sentence("これがシャルドネです。", 125.0, "佐野さん")
@@ -159,9 +150,6 @@ def test_lesson_title_marks_the_video_title_as_wingq():
     assert lesson_title("An Inaka Day in a Vineyard") == "An Inaka Day in a Vineyard | wingq"
 
 
-# setup
-
-
 def test_setup_without_a_terminal_exits_with_a_hint(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     monkeypatch.setattr("sys.stdin", io.StringIO(""))  # e.g. piped or run by a tool
@@ -170,8 +158,6 @@ def test_setup_without_a_terminal_exits_with_a_hint(monkeypatch, tmp_path):
     assert "interactive terminal" in str(e.value)
     assert not (tmp_path / "wingq" / ".env").exists()
 
-
-# the whole lesson command, over fakes
 
 VIDEO_ID = "6URuecMTWxU"
 
@@ -244,9 +230,6 @@ def test_ranking_with_gemini_needs_a_gemini_key(home, monkeypatch):
     with pytest.raises(SystemExit) as e:
         main(["lesson", VIDEO_ID, "--no-export", "--ranker", "gemini"])
     assert "GEMINI_API_KEY" in str(e.value)
-
-
-# a transcript copied by the bookmarklet instead of a fetch
 
 
 def copied(generated=False):
@@ -348,9 +331,6 @@ def test_a_clipboard_failure_is_one_line(home, monkeypatch):
     assert "wl-paste" in str(e.value)
 
 
-# bookmarklet
-
-
 def test_bookmarklet_opens_the_install_page_in_the_browser(home, monkeypatch):
     opened = []
     monkeypatch.setattr("webbrowser.open", lambda url: opened.append(url) or True)
@@ -364,9 +344,6 @@ def test_bookmarklet_says_where_the_page_is_when_no_browser_opens(home, monkeypa
     monkeypatch.setattr("webbrowser.open", lambda url: False)
     main(["bookmarklet"])
     assert "bookmarklet.html" in capsys.readouterr().out
-
-
-# the vocabulary is updated before each lesson
 
 
 def test_a_lesson_downloads_the_vocabulary_first(home, monkeypatch):
@@ -426,9 +403,6 @@ def test_an_unreadable_saved_vocabulary_is_downloaded_again(home, monkeypatch):
     lingq_knows(monkeypatch, ["公園", "見る"])
     main(["lesson", VIDEO_ID, "--no-export", "--ranker", "scorer"])
     assert saved_vocabulary(home) == ["公園", "見る"]
-
-
-# captions are saved as soon as they are fetched, then again with the cleaned sentences
 
 
 def saved_checkpoint(home):

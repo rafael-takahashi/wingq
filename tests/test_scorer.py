@@ -13,9 +13,6 @@ def rank(*candidates):
     return FrequencyRanker(FREQUENCY)(list(candidates))
 
 
-# what gets left out
-
-
 def test_a_proper_noun_is_left_out():
     assert rank(candidate(0, "今私は岐阜県に来ました。", "岐阜県")) == []
 
@@ -44,9 +41,6 @@ def test_a_very_long_sentence_is_left_out():
 def test_a_sentence_opening_with_a_particle_is_left_out():
     # Cut off at the start, e.g. の滝までね、あと20分ぐらい。
     assert rank(candidate(0, "の犬までね、あと20分ぐらい。", "犬")) == []
-
-
-# order
 
 
 def test_more_common_new_words_come_first():
@@ -83,17 +77,11 @@ def test_ties_keep_video_order():
     assert rank(candidate(0, "公園で犬を見ました。", "犬"), candidate(1, "公園で犬を見たいです。", "犬")) == [0, 1]
 
 
-# coverage
-
-
 def test_sentences_teaching_new_words_come_before_repeats():
     first = candidate(0, "公園で犬を見ました。", "犬")
     repeat = candidate(1, "公園で犬を見たいです。", "犬")
     other = candidate(2, "公園で魚を見ました。", "魚")
     assert rank(first, repeat, other) == [0, 2, 1]
-
-
-# the real frequency list
 
 
 def test_zipf_lookup_rates_common_words_above_rare_ones():

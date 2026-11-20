@@ -23,9 +23,6 @@ def ranker_returning(*ids):
     return ranker
 
 
-# find_candidates
-
-
 def test_candidates_have_between_one_and_max_unknown_words():
     assert [c.id for c in find_candidates(SENTENCES, KNOWN, max_unknown=2)] == [1, 2, 4]
 
@@ -39,8 +36,6 @@ def test_candidate_carries_its_sentence_and_unknown_words():
     assert c.sentence == SENTENCES[2]
     assert c.unknown == ["犬", "鳥"]
 
-
-# select
 
 CANDIDATES = find_candidates(SENTENCES, KNOWN)
 

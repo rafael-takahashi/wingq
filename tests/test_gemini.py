@@ -86,8 +86,6 @@ def test_client_retries_failed_requests_a_few_times():
     assert http_options().retry_options.attempts >= 3
 
 
-# cleaner
-
 CORRECTIONS = Corrections.model_validate({"lines": [{"id": 0, "text": "山のてっぺんが見えます。"}]})
 
 
@@ -104,9 +102,6 @@ def test_cleaner_requests_json_matching_the_corrections_schema():
 def test_cleaner_unparseable_response_raises():
     with pytest.raises(GeminiError):
         GeminiCleaner(fake_client(None), models=["some-model"])("prompt")
-
-
-# fallback across models
 
 
 def unavailable(code):
@@ -179,7 +174,7 @@ def test_lost_connection_raises_gemini_error():
     assert set(client.models.calls) == {"a"}  # another model is just as unreachable
 
 
-# connecting: with broken IPv6, each address waited ~2 minutes for the system's limit
+# With broken IPv6, each address waited ~2 minutes for the system's limit
 
 
 def test_gemini_requests_give_up_connecting_after_a_few_seconds():
@@ -207,7 +202,7 @@ def test_dead_connections_are_noticed_within_about_two_minutes():
     assert detect <= 180
 
 
-# network failures, through the real SDK with a fake network: its retries matter here
+# Through the real SDK with a fake network: its retries matter here
 
 ANSWER = {"candidates": [{"content": {"parts": [{"text": '{"ids": [4, 1]}'}]}}]}
 

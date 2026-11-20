@@ -139,7 +139,7 @@ def test_unreachable_youtube_is_a_one_line_captions_error():
     assert "can't reach YouTube" in str(e.value)
 
 
-# timeouts: a fetch takes about a second; without a limit a dead connection hangs for minutes
+# A fetch takes about a second; without a limit a dead connection hangs for minutes
 
 
 class RecordingAdapter(requests.adapters.BaseAdapter):
@@ -202,9 +202,6 @@ def test_video_title_falls_back_to_the_video_id_when_youtube_refuses():
         raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
 
     assert video_title(VID, get_json) == VID
-
-
-# transcripts copied by the bookmarklet
 
 
 def copied(**overrides):

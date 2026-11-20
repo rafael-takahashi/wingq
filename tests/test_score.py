@@ -41,9 +41,6 @@ def test_unknown_word_is_reported_in_dictionary_form_not_normalized_form():
     assert unknown_lemmas("すてきなトンネル", {"トンネル"}) == ["すてき"]
 
 
-# mark_unknown
-
-
 def test_marks_a_conjugated_unknown_word_where_it_appears():
     assert mark_unknown("雨が降っていた", ["降る"]) == [("雨が", False), ("降っ", True), ("ていた", False)]
 

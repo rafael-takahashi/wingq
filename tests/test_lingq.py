@@ -65,9 +65,6 @@ def test_known_words_are_unique_and_sorted():
     assert known_words_from(results) == ["犬", "猫"]
 
 
-# export
-
-
 def test_request_with_form_data_is_an_authenticated_post():
     req = build_request("https://x", "abc", form={"title": "猫", "save": "true"})
     assert (req.get_method(), req.get_header("Authorization")) == ("POST", "Token abc")
@@ -121,9 +118,6 @@ def test_lesson_url_opens_the_reader():
     assert lesson_url("ja", 99) == "https://www.lingq.com/learn/ja/web/reader/99"
 
 
-# errors
-
-
 @pytest.mark.parametrize("code", [401, 403])
 def test_rejected_key_points_to_lingq_api_key(code):
     error = lingq_error(urllib.error.HTTPError("https://x", code, "Forbidden", {}, None))
@@ -148,9 +142,6 @@ def test_redirect_error_says_the_request_was_not_followed():
     redirect = urllib.error.HTTPError("https://x", 302, "Found", {"Location": "http://elsewhere.example/"}, None)
     error = lingq_error(redirect)
     assert "redirect" in str(error) and "elsewhere.example" in str(error)
-
-
-# network failures: every call has a limit, and fails with one line
 
 
 class FakeOpen:

@@ -104,7 +104,7 @@ def test_blank_captions_are_skipped():
     assert split_sentences([Caption(" \n", 0.0, 1.0)]) == []
 
 
-# segment_generated: auto-generated (ASR) captions are chunks of speech, not sentences
+# Auto-generated (ASR) captions are chunks of speech, not sentences
 # Chunk texts are real excerpts from the generated track of 6URuecMTWxU
 
 

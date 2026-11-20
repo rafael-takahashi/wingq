@@ -2,8 +2,6 @@ import stat
 
 from wingq.config import Paths, run_setup
 
-# paths
-
 
 def test_keys_live_in_the_user_config_dir(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
@@ -18,9 +16,6 @@ def test_vocabulary_lives_in_the_user_data_dir(monkeypatch, tmp_path):
 def test_checkpoints_live_in_the_user_cache_dir(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     assert Paths.default().cache == tmp_path / "wingq"
-
-
-# setup
 
 
 def answering(**answers):
